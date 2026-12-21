@@ -1,5 +1,8 @@
 FROM ubuntu:24.04 AS build
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y build-essential ninja-build cmake git curl ca-certificates zip unzip tar pkg-config autoconf automake libtool bison flex perl python3 linux-libc-dev
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    build-essential ninja-build cmake git curl ca-certificates zip unzip tar pkg-config \
+    autoconf autoconf-archive automake libtool libtool-bin bison flex perl python3 \
+    linux-libc-dev && rm -rf /var/lib/apt/lists/*
 ENV VCPKG_ROOT=/opt/vcpkg VCPKG_DISABLE_METRICS=1 VCPKG_MAX_CONCURRENCY=3
 RUN git init "$VCPKG_ROOT" && cd "$VCPKG_ROOT" && git remote add origin https://github.com/microsoft/vcpkg && git fetch --depth=1 origin 9818f30a97c7d9a6e00fc86708cd065773d16ec8 && git checkout FETCH_HEAD && ./bootstrap-vcpkg.sh -disableMetrics
 WORKDIR /src
