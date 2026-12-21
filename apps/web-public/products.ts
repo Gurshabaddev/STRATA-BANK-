@@ -1,0 +1,128 @@
+export const products = [
+  [
+    "Savings",
+    "Savings account",
+    "Everyday spending, monthly savings and an instant debit card in one account.",
+    "Resident individuals aged 18 or over",
+    "₹5,000 monthly average",
+    "A digital statement and domestic debit card are included.",
+  ],
+  [
+    "Current",
+    "Current account",
+    "Collect invoices, pay vendors and delegate approvals to your finance team.",
+    "Registered businesses and sole proprietors",
+    "₹25,000 monthly average",
+    "Bring a synthetic registration record and an authorised signatory.",
+  ],
+  [
+    "Joint",
+    "Joint account",
+    "Keep household expenses together with a shared view of your money.",
+    "Two verified adults in the same branch",
+    "₹5,000 monthly average",
+    "The primary holder can pay. The second holder has viewing access.",
+  ],
+  [
+    "Fixed",
+    "Fixed deposit",
+    "Put a lump sum aside with a fixed rate for a term you choose.",
+    "Savings account holders",
+    "From ₹500",
+    "Interest is paid at maturity. Terms range from 1 to 120 months.",
+  ],
+  [
+    "Recurring",
+    "Recurring deposit",
+    "Grow a monthly contribution into a fund for a specific goal.",
+    "Savings account holders",
+    "From ₹500 a month",
+    "Each contribution earns simple interest for its remaining term.",
+  ],
+  [
+    "Personal loan",
+    "Personal loan",
+    "Plan a large purchase with a clear monthly repayment schedule.",
+    "Verified customers with income records",
+    "1 to 120 months",
+    "A branch manager reviews your request before disbursal.",
+  ],
+  [
+    "Business loan",
+    "Business loan",
+    "Fund working capital, equipment purchases and expansion.",
+    "Businesses with current accounts",
+    "1 to 120 months",
+    "Apply through your business account for a custom amount.",
+  ],
+  [
+    "Debit card",
+    "Debit card",
+    "Pay from your account and manage your daily limit online.",
+    "Active savings account holders",
+    "Digital controls included",
+    "You can block a card instantly from personal banking.",
+  ],
+  [
+    "Credit card",
+    "Credit card",
+    "Keep card controls and spending limits close at hand.",
+    "Adults with verified income",
+    "Subject to branch review",
+    "The demo issues a simulated card. No external payments are supported.",
+  ],
+];
+export const info: Record<string, string[]> = {
+  personal: [
+    "Personal banking",
+    "Find the right account, build your savings and manage everyday payments.",
+  ],
+  business: [
+    "Business banking",
+    "From daily collections to payroll, keep your organisation in control of every payment.",
+  ],
+  accounts: [
+    "Accounts",
+    "Compare account requirements and choose your banking relationship.",
+  ],
+  deposits: ["Deposits", "Choose a one-time investment or save every month."],
+  loans: ["Loans", "Explore borrowing options and repayment terms."],
+  cards: ["Cards", "Choose the card that fits your spending habits."],
+  digital: [
+    "Digital banking",
+    "Sign in with a password and one-time code, manage payees and follow each transfer from review to receipt.",
+  ],
+  security: [
+    "Security centre",
+    "Keep your password, PIN and one-time codes private. Check the address before signing in. Review device activity and end unfamiliar sessions from Security.",
+  ],
+  about: [
+    "About Strata",
+    "STRATA BANK is a fictional Indian banking simulation. All branches, customers and payment rails are synthetic. This service holds no real money.",
+  ],
+  help: [
+    "Help and support",
+    "For account help, sign in and open a service request. You can also send a branch a message here.",
+  ],
+  contact: [
+    "Contact us",
+    "Send a message to your preferred branch. Use fictional information only.",
+  ],
+  branches: ["Find a branch", "Search by branch name, city or simulated IFSC."],
+  compare: [
+    "Compare products",
+    "Review eligibility and minimums side by side.",
+  ],
+  login: ["Internet banking", "Choose the service for your account."],
+};
+export const paths = [
+  "savings-account",
+  "current-account",
+  "joint-account",
+  "fixed-deposit",
+  "recurring-deposit",
+  "personal-loan",
+  "business-loan",
+  "debit-card",
+  "credit-card",
+];

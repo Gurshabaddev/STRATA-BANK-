@@ -1,0 +1,40 @@
+name: Strata simulation
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: strata-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci && npm run build && npm run setup
+      - run: npx playwright install --with-deps chromium
+      - name: Validate Compose and the build plan
+        run: node scripts/deploy.mjs --preflight
+      - name: Build the C++ services and all four web bundles
+        run: docker compose build api migrate web
+      - name: Wait for PostgreSQL, Redis, migrations, API, worker and proxy
+        run: docker compose up -d --no-build --wait --wait-timeout 420 api worker web
+      - name: Exercise HTTPS, role navigation, banking, MFA, expiry and recovery
+        run: node scripts/deploy.mjs --verify-only
+      - name: Verify the Unix backup and restore commands
+        run: |
+          file="$(sh infra/backups/backup.sh | tail -n 1)"
+          sh infra/backups/restore.sh "$file"
+      - if: failure()
+        run: docker compose ps -a
+      - if: always()
+        run: docker compose down

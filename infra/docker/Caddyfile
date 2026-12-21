@@ -1,0 +1,32 @@
+(bank) {
+ tls internal
+ header {
+  X-Content-Type-Options nosniff
+  Referrer-Policy no-referrer
+  X-Frame-Options DENY
+  Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:"
+ }
+ handle /api/* {
+  reverse_proxy api:8080 {
+   header_up X-Strata-Proxy {$PROXY_KEY}
+   header_up X-Strata-Client {remote_host}
+  }
+ }
+ handle {
+  root * /srv/{args[0]}
+  try_files {path} /index.html
+  file_server
+ }
+}
+www.stratabank.local {
+ import bank public
+}
+online.stratabank.local {
+ import bank personal
+}
+business.stratabank.local {
+ import bank business
+}
+operations.stratabank.local {
+ import bank staff
+}

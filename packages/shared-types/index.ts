@@ -1,0 +1,78 @@
+export type Portal = "personal" | "business" | "staff";
+export type Branch = { id: number; name: string; city: string; code: string };
+export type Account = {
+  id: number;
+  number: string;
+  kind: string;
+  status: string;
+  balance: string;
+  pay: boolean;
+  holder: string;
+  branch: number;
+};
+export type Entry = {
+  account: number;
+  ref: string;
+  at: string;
+  amount: string;
+  rail: string;
+  memo: string;
+  reversal?: string;
+};
+export type Line = {
+  source: number;
+  beneficiary: number;
+  amount: string;
+  rail: string;
+  memo: string;
+  due?: string;
+};
+export type Row = Record<string, any>;
+export interface Snapshot {
+  preferences: Row;
+  deliveries: Row[];
+  denied: string[];
+  companies: Row[];
+  restrictions: Row[];
+  nominees: Row[];
+  trade: Row[];
+  quotes: Row[];
+  imports: Row[];
+  keys: Row[];
+  trial: Row[];
+  worker: Row;
+  totals: Row[];
+  me: {
+    id: number;
+    name: string;
+    login: string;
+    email: string;
+    role: string;
+    branch: number;
+    portal: Portal;
+    totp: boolean;
+  };
+  branches: Branch[];
+  accounts: Account[];
+  entries: Entry[];
+  rights: string[];
+  organisations: Row[];
+  orders: Row[];
+  beneficiaries: Row[];
+  requests: Row[];
+  rates: Row[];
+  deposits: Row[];
+  loans: Row[];
+  cards: Row[];
+  members?: Row[];
+  audit: Row[];
+  sessions: Row[];
+  notices: Row[];
+  directory: Row[];
+  alerts: Row[];
+  templates: Row[];
+  permissions: Row[];
+  limits: Row[];
+  settings: Row;
+  health: Row;
+}

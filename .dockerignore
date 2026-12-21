@@ -1,0 +1,14 @@
+.env
+.local
+.git
+**/node_modules
+**/dist
+**/*.dump
+build
+vcpkg_installed
+**/*.log
+
+*.zip
+uploads
+**/*.pem
+**/*.key

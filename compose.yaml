@@ -1,0 +1,96 @@
+name: strata
+x-backend: &backend
+  image: strata-core:local
+  build:
+    context: .
+    dockerfile: infra/docker/native.Dockerfile
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+x-connections: &connections
+  DATABASE_URL: postgresql://strata:${APP_PASSWORD:?run setup}@postgres:5432/postgres
+  REDIS_URL: tcp://default:${REDIS_PASSWORD:?run setup}@redis:6379
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run setup}
+      TZ: Asia/Kolkata
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD","pg_isready","-h","127.0.0.1","-U","postgres"]
+      start_period: 10s
+      interval: 4s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    command: ["sh","-c","exec redis-server /etc/redis.conf --requirepass \"$$REDISCLI_AUTH\""]
+    volumes:
+      - ./infra/redis/redis.conf:/etc/redis.conf:ro
+      - cache:/data
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      retries: 12
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+      target: source
+    environment:
+      ADMIN_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/postgres
+      APP_PASSWORD: ${APP_PASSWORD}
+      DELIVERY_KEY: ${DELIVERY_KEY:?run setup}
+      DEMO_ROOT: ${DEMO_ROOT:?run setup}
+      TEST_API: http://api:8080/api/
+      STRATA_TEST_CONTAINER: "1"
+    command: ["node","scripts/migrate.mjs"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  api:
+    <<: *backend
+    environment:
+      <<: *connections
+      PROXY_KEY: ${PROXY_KEY:?run setup}
+      SIGN_KEY: ${SIGN_KEY:?run setup}
+      LOCAL_DEMO: "1"
+      TLS_COOKIES: "1"
+      IN_CONTAINER: "1"
+      DELIVERY_KEY: ${DELIVERY_KEY:?run setup}
+      ORIGINS: https://www.stratabank.local,https://online.stratabank.local,https://business.stratabank.local,https://operations.stratabank.local,http://localhost:5174
+    healthcheck:
+      test: ["CMD","curl","-fsS","http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      retries: 12
+  worker:
+    <<: *backend
+    environment: *connections
+    command: ["worker"]
+    healthcheck:
+      test: ["CMD", "worker", "--health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+  web:
+    environment:
+      PROXY_KEY: ${PROXY_KEY:?run setup}
+    build:
+      context: .
+      dockerfile: infra/docker/web.Dockerfile
+    ports: ["127.0.0.1:443:443","127.0.0.1:80:80"]
+    volumes:
+      - certs:/data
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  pg:
+  cache:
+  certs:

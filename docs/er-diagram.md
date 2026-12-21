@@ -1,0 +1,62 @@
+# Core relationships
+
+```mermaid
+erDiagram
+ USERS ||--|| USER_ROLES : assigned
+ ROLES ||--o{ USER_ROLES : includes
+ ROLES ||--o{ ROLE_PERMISSIONS : grants
+ PERMISSIONS ||--o{ ROLE_PERMISSIONS : defines
+ USERS ||--o{ SESSIONS : starts
+ SESSIONS ||--o| DEVICE_HISTORY : records
+ USERS ||--o| EMPLOYEES : works
+ BRANCHES ||--o{ EMPLOYEES : assigns
+ USERS ||--o| CUSTOMERS : identifies
+ BRANCHES ||--o{ CUSTOMERS : registers
+ BUSINESSES ||--o{ ORGANISATIONS : owns
+ ORGANISATIONS ||--o{ ORGANISATION_USERS : supports
+ USERS ||--o{ ORGANISATION_USERS : joins
+ ORGANISATIONS o|--o{ ACCOUNTS : owns
+ BRANCHES o|--o{ ACCOUNTS : operates
+ CUSTOMERS ||--o{ ACCOUNT_HOLDERS : holds
+ ACCOUNTS ||--o{ ACCOUNT_HOLDERS : authorises
+ ACCOUNTS ||--o{ NOMINEES : records
+ ACCOUNTS ||--o{ BENEFICIARIES : receives
+ ACCOUNTS ||--o{ ORDERS : funds
+ USERS ||--o{ ORDERS : makes
+ USERS ||--o{ APPROVALS : checks
+ ORDERS ||--o{ APPROVALS : requires
+ ORDERS o|--o| TRANSACTIONS : executes
+ TRANSACTIONS ||--|{ LEDGER_ENTRIES : balances
+ ACCOUNTS ||--o{ LEDGER_ENTRIES : posts
+ TRANSACTIONS o|--o| TRANSACTIONS : reverses
+ ACCOUNTS ||--o| DEPOSITS : stores
+ ACCOUNTS ||--o{ CARDS : links
+ ACCOUNTS ||--o{ LOANS : receives
+ LOANS ||--|{ INSTALMENTS : schedules
+ BRANCHES ||--o{ REQUESTS : reviews
+ REQUESTS ||--o| KYC_DOCUMENTS : verifies
+ TRANSACTIONS ||--o{ FRAUD_ALERTS : flags
+ FRAUD_ALERTS ||--o{ FRAUD_CASES : investigates
+ USERS ||--o{ RECEIPTS : deduplicates
+ USERS ||--o{ NOTIFICATIONS : receives
+ USERS ||--o{ RECOVERY_CODES : holds
+ USERS ||--o{ RESTRICTIONS : receives
+ USERS ||--o| CHANNEL_PREFERENCES : chooses
+ NOTIFICATIONS ||--o{ SIMULATED_MESSAGES : delivers
+ REQUESTS ||--o| DOCUMENTS : attaches
+ DOCUMENTS ||--o{ DOCUMENT_READS : traces
+ EMPLOYEES ||--o{ DOCUMENT_READS : opens
+ REQUESTS ||--o| ASSESSMENTS : evaluates
+ ORGANISATIONS ||--o{ TRADE_CASES : submits
+ ORGANISATIONS ||--o{ FX_QUOTES : requests
+ ORGANISATIONS ||--o{ API_KEYS : scopes
+ ORGANISATIONS ||--o{ STATEMENT_IMPORTS : compares
+ TRANSACTIONS ||--o| RISK_SCORES : evaluates
+ TRANSACTIONS o|--o| INSTALMENTS : settles
+ TRANSACTIONS ||--o| CARD_EVENTS : books
+ CARDS ||--o{ CARD_EVENTS : records
+ CARDS ||--o{ BILLS : issues
+ CHART ||--o{ GL_LINES : classifies
+ TRANSACTIONS ||--|{ GL_LINES : allocates
+ USERS o|--o{ AUDIT_LOGS : performs
+```

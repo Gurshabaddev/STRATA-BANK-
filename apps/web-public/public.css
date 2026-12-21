@@ -1,0 +1,375 @@
+body {
+  background: white;
+}
+.wrap {
+  width: min(1184px, 90%);
+  margin: auto;
+}
+.utility {
+  background: var(--navy);
+  color: #dfe9f5;
+  font-size: 14px;
+}
+.utility .wrap,
+.utility .wrap > div,
+.utility a,
+header nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.utility a {
+  gap: 7px;
+  padding: 10px 0;
+}
+.utility a:hover,
+footer a:hover {
+  color: #9fefe3;
+}
+.utility svg {
+  width: 15px;
+  height: 15px;
+}
+.utility .wrap > div:first-child a:first-child {
+  color: white;
+  box-shadow: inset 0 -3px #69cabe;
+  font-weight: 600;
+}
+header {
+  position: relative;
+  z-index: 4;
+  background: white;
+  border-bottom: 1px solid var(--line);
+}
+header .wrap {
+  height: 82px;
+}
+header nav {
+  gap: clamp(18px, 3vw, 45px);
+  font-size: 15px;
+  font-weight: 500;
+}
+header .actions {
+  position: relative;
+}
+header button {
+  padding: 12px 21px;
+}
+.menu {
+  display: none;
+}
+.popover {
+  position: absolute;
+  right: 0;
+  top: 115%;
+  width: 230px;
+  padding: 10px;
+  background: white;
+  box-shadow: 0 8px 34px #102b4e26;
+  border-radius: 10px;
+}
+.popover a {
+  padding: 12px;
+  display: flex;
+  justify-content: space-between;
+}
+.hero {
+  background: linear-gradient(107deg, #f4f8fc 12%, #eaf2f9 53%, #d4e5ef);
+  overflow: hidden;
+  position: relative;
+}
+.hero > .wrap {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  position: relative;
+  padding: 54px 0 99px;
+  min-height: 515px;
+}
+.heroText {
+  position: relative;
+  z-index: 2;
+}
+.hero h1 {
+  font-size: clamp(50px, 5.1vw, 74px);
+  line-height: 1.05;
+  letter-spacing: -0.046em;
+  margin: 19px 0 22px;
+}
+.hero h1 em {
+  font-style: normal;
+  color: #0b716c;
+}
+.hero p {
+  font-size: 21px;
+  max-width: 455px;
+  line-height: 1.45;
+  color: #405875;
+}
+.hero .actions {
+  margin-top: 32px;
+  gap: 30px;
+}
+.hero .btn {
+  padding: 16px 23px;
+  gap: 22px;
+}
+.hero .art {
+  width: 100%;
+  position: absolute;
+  right: 0;
+  max-width: 49%;
+  top: 45%;
+  transform: translateY(-50%);
+}
+.orbit,
+.orbit:after,
+.orbit:before {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid #fff9;
+  z-index: -1;
+  inset: 0;
+}
+.orbit {
+  width: 115%;
+  height: 145%;
+  top: -20%;
+  left: -1%;
+  background: linear-gradient(150deg, #fff3, #7ca9bd20);
+  box-shadow:
+    0 0 0 55px #fff2,
+    0 0 0 120px #fff2;
+}
+.orbit:after,
+.orbit:before {
+  content: "";
+  inset: -55px;
+}
+.orbit:before {
+  inset: -120px;
+}
+.quick {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  padding: 28px 0;
+  margin-top: -59px;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 10px 34px #1b385815;
+  border: 1px solid #dce5ee;
+}
+.quick a {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 16px;
+  border-left: 1px solid var(--line);
+  text-align: center;
+}
+.quick a:first-child {
+  border: 0;
+}
+.quick svg {
+  width: 30px;
+  height: 30px;
+  color: #146e70;
+}
+.featured {
+  margin: 60px 0 26px;
+  align-items: end;
+}
+.featured h2 {
+  font-size: 36px;
+  margin-top: 10px;
+}
+.featured a {
+  color: var(--accent);
+}
+.feature {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  position: relative;
+  background: #f6f9fc;
+}
+.feature:nth-child(3n + 2) {
+  background: #eff8f5;
+}
+.feature:nth-child(3n + 3) {
+  background: #fcf7ee;
+}
+.feature > svg {
+  width: 35px;
+  height: 35px;
+  margin: 0 0 10px;
+}
+.feature h3 {
+  font-size: 24px;
+}
+.feature p {
+  font-size: 18px;
+}
+.feature:hover {
+  border-color: #688995;
+}
+.feature small {
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.detail {
+  min-height: 58vh;
+  padding: 44px 0;
+}
+.detail > h1 {
+  margin: 24px 0 12px;
+}
+.detail > p {
+  font-size: 21px;
+  max-width: 750px;
+  margin-bottom: 35px;
+}
+.detail > .actions {
+  margin-top: 30px;
+}
+.detail > form {
+  max-width: 620px;
+}
+footer {
+  background: var(--navy);
+  color: white;
+  padding: 40px 0;
+  margin-top: 80px;
+}
+footer > .wrap:last-child {
+  margin-top: 36px;
+  font-size: 14px;
+  color: #ced8e7;
+}
+footer .brand svg {
+  color: #91ddd3;
+}
+@media (max-width: 970px) {
+  header nav {
+    display: none;
+  }
+  .menu {
+    display: flex;
+  }
+  header nav.open {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    display: grid;
+    padding: 24px 5%;
+    box-shadow: 0 12px 24px #14355220;
+  }
+  .hero .actions {
+    gap: 14px;
+  }
+  .hero .btn {
+    padding: 14px;
+  }
+  .hero p {
+    font-size: 18px;
+  }
+  .quick a {
+    font-size: 14px;
+  }
+  .hero .art {
+    right: -3%;
+  }
+}
+@media (max-width: 740px) {
+  header .wrap {
+    height: 68px;
+    gap: 5px;
+  }
+  .utility .wrap,
+  .utility .wrap > div {
+    gap: 16px;
+  }
+  .utility .wrap > div:first-child a:nth-child(3),
+  .utility .wrap > div:last-child a:first-child {
+    display: none;
+  }
+  header button {
+    padding: 10px 12px;
+    font-size: 14px;
+    gap: 6px;
+  }
+  header button svg:first-child:not(:last-child) {
+    display: none;
+  }
+  .hero > .wrap {
+    display: block;
+    padding: 40px 0 48px;
+  }
+  .hero h1 {
+    font-size: clamp(39px, 10vw, 56px);
+    margin: 14px 0;
+  }
+  .hero .art {
+    position: relative;
+    transform: none;
+    margin: 8px auto 0;
+    max-width: 370px;
+    right: auto;
+  }
+  .hero .actions {
+    margin-top: 22px;
+  }
+  .hero .btn,
+  .hero .textlink {
+    font-size: 14px;
+    gap: 7px;
+  }
+  .quick {
+    grid-template-columns: repeat(3, 1fr);
+    row-gap: 28px;
+    padding: 22px 0;
+    margin-top: -42px;
+  }
+  .quick a {
+    gap: 7px;
+    font-size: 13px;
+  }
+  .quick a:nth-child(4) {
+    border: 0;
+  }
+  .quick svg {
+    width: 25px;
+    height: 25px;
+  }
+  .featured {
+    margin-top: 38px;
+  }
+  .featured h2 {
+    font-size: 29px;
+  }
+  .utility {
+    font-size: 13px;
+  }
+  .utility a {
+    padding: 7px 0;
+  }
+  .hero .orbit {
+    opacity: 0.5;
+  }
+  .brand {
+    gap: 5px;
+    font-size: 17px;
+  }
+  .actions {
+    gap: 8px;
+  }
+}

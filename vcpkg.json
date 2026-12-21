@@ -1,0 +1,25 @@
+{
+  "name": "strata-bank",
+  "version-string": "2.0.0",
+  "builtin-baseline": "9818f30a97c7d9a6e00fc86708cd065773d16ec8",
+  "dependencies": [
+    "drogon",
+    "libpqxx",
+    {
+      "name": "redis-plus-plus",
+      "features": [
+        "cxx17"
+      ]
+    },
+    "libsodium",
+    {
+      "name": "jwt-cpp",
+      "features": [
+        "picojson"
+      ]
+    },
+    "spdlog",
+    "openssl",
+    "jsoncpp"
+  ]
+}

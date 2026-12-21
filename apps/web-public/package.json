@@ -1,0 +1,9 @@
+{
+  "name": "@strata/public",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite --port 5173 --strictPort"
+  }
+}
