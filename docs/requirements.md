@@ -12,7 +12,7 @@
 | KYC evidence, TOTP, recovery, credentials, access and provisioning | services/api and 009–012 | tests/isolated.mjs and tests/onboarding.mjs |
 | Trade, FX, reports, reconciliation, scoped API keys and notification preferences | 009–013 and four portal entry points | tests/products.test.mjs and tests/mobile.mjs |
 | Secure local virtual hosts | infra/docker/Caddyfile and scripts/tls.mjs | All four hostnames and secure cookies verified locally |
-| Infrastructure | Compose, Vite, CMake, vcpkg and GitHub Actions | scripts/deploy.mjs, actionlint and Windows build checks |
+| Infrastructure | Compose, Vite, CMake, vcpkg and GitHub Actions | [Hosted Ubuntu run](https://github.com/gsingh21-be24/STRATA-BANK-/actions/runs/50795228589), scripts/deploy.mjs and Windows checks |
 | Delivery and recovery | scripts/start.mjs, scripts/backup.mjs, tests/recovery.mjs and infra/backups | [runbook](deployment.md) |
 
 See [development status](../DEVELOPMENT_STATUS.md) for verification boundaries. Only synthetic bank data belongs in this workspace.

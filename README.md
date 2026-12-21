@@ -39,6 +39,8 @@ The previous shared demo credentials are retired. There are 60 seeded customers 
 
 ## Docker and GitHub Actions
 
+[View the verified Linux deployment run](https://github.com/gsingh21-be24/STRATA-BANK-/actions/runs/50795228589) or [check the latest workflow status](https://github.com/gsingh21-be24/STRATA-BANK-/actions/workflows/ci.yml). The runner builds and tests a temporary stack. The bank runs locally on your own machine.
+
 On the prepared Windows host, finish any pending Windows restart before opening **Deploy-Strata.cmd**. This starts Docker Desktop if needed, builds and launches the six Compose services, then verifies HTTPS, browser navigation, the API, database, worker and recovery. Allow time for the first Linux dependency build and the three-minute OTP expiry test. The Docker volumes are separate from the existing native demo.
 
 On a fresh Docker host use the [deployment instructions](docs/deployment.md). Run `node scripts/deploy.mjs --preflight` to check the Compose model and build targets without running containers. The [workflow](.github/workflows/ci.yml) runs on push, pull requests or manual dispatch. It verifies an isolated stack and tears down its containers at the end.
