@@ -12,6 +12,8 @@ alter session set current_schema = strata_owner;
 @@schema.sql
 @@bank_core.sql
 @@fixtures.sql
+@@security.sql
+@@bank_gate.sql
 
 select name, type, line, position, text from all_errors
  where owner = 'STRATA_OWNER' and attribute = 'ERROR' order by name, sequence;
@@ -23,7 +25,7 @@ begin
     if n <> 0 then raise_application_error(-20002, 'Invalid schema objects'); end if;
 end;
 /
-grant execute on strata_owner.bank_core to strata_app;
+grant execute on strata_owner.bank_gate to strata_app;
 commit;
 prompt STRATA BANK SIMULATION - Oracle schema ready
 exit success

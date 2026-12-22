@@ -1,7 +1,13 @@
 name: Strata simulation
 on:
   push:
+    paths-ignore:
+      - 'core/**'
+      - '.github/workflows/core.yml'
   pull_request:
+    paths-ignore:
+      - 'core/**'
+      - '.github/workflows/core.yml'
   workflow_dispatch:
 permissions:
   contents: read

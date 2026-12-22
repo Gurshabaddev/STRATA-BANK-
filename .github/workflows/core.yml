@@ -1,4 +1,4 @@
-name: Module 1 Oracle XE
+name: Security and core on Oracle XE
 on:
   push:
     paths:
@@ -15,7 +15,7 @@ concurrency:
   group: core-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  module-1:
+  modules-1-and-2:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

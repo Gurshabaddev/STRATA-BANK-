@@ -21,19 +21,17 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * Internal simulation service. Actors come from trusted test fixtures only.
- * Never expose an actor parameter to a web client. Module 2 must provide the authenticated identity.
- */
+/** The expected actor must match the session. Oracle receives only the session digest in the running app. */
 @Service
 public final class CoreBank {
-    private static final String PACKAGE = "strata_owner.bank_core.";
+    private final DatabaseCaller caller;
     private static final Pattern REJECTION = Pattern.compile("ORA-20001: ([A-Z_]+)");
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
     private final TransactionTemplate failedAttempt;
 
-    CoreBank(JdbcTemplate jdbc, PlatformTransactionManager manager) {
+    CoreBank(JdbcTemplate jdbc, PlatformTransactionManager manager, DatabaseCaller caller) {
+        this.caller = caller;
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(manager);
         this.failedAttempt = new TransactionTemplate(manager);
@@ -56,7 +54,8 @@ public final class CoreBank {
         return command(actor, key, "WITHDRAW", account, null, amount);
     }
 
-    public long transfer(long actor, long source, long target, BigDecimal amount, String key) {
+    // Used to exercise the lower-level ledger. The runtime database gate rejects direct TRANSFER.
+    long transfer(long actor, long source, long target, BigDecimal amount, String key) {
         return command(actor, key, "TRANSFER", source, target, amount);
     }
 
@@ -114,9 +113,9 @@ public final class CoreBank {
             };
             return jdbc.execute((ConnectionCallback<Long>) connection -> {
                 try (CallableStatement stmt = connection.prepareCall(
-                        "begin " + PACKAGE + "submit(?,?,?,?,?,?,?); end;")) {
+                        "begin " + caller.api() + "submit(?,?,?,?,?,?,?); end;")) {
                     stmt.setQueryTimeout(30);
-                    stmt.setLong(1, actor);
+                    stmt.setObject(1, caller.credential(actor));
                     stmt.setString(2, key);
                     stmt.setString(3, operation);
                     stmt.setLong(4, subject);
@@ -132,9 +131,9 @@ public final class CoreBank {
 
     private <T> List<T> read(long actor, String operation, long subject, RowMapper<T> mapper) {
         return execute(actor, operation, subject, () -> jdbc.execute((ConnectionCallback<List<T>>) connection -> {
-            try (var stmt = connection.prepareCall("begin " + PACKAGE + "report(?,?,?,?); end;")) {
+            try (var stmt = connection.prepareCall("begin " + caller.api() + "report(?,?,?,?); end;")) {
                 stmt.setQueryTimeout(30);
-                stmt.setLong(1, actor);
+                stmt.setObject(1, caller.credential(actor));
                 stmt.setString(2, operation);
                 stmt.setLong(3, subject);
                 stmt.registerOutParameter(4, Types.REF_CURSOR);
@@ -157,8 +156,8 @@ public final class CoreBank {
             String reason = translated instanceof BankException ? translated.getMessage() : "FAILED";
             try {
                 failedAttempt.executeWithoutResult(status ->
-                        jdbc.update("begin " + PACKAGE + "log_failure(?,?,?,?); end;",
-                                actor, operation, subject, reason));
+                        jdbc.update("begin " + caller.api() + "log_failure(?,?,?,?); end;",
+                                caller.auditCredential(actor), operation, subject, reason));
             } catch (RuntimeException auditError) {
                 auditError.addSuppressed(failure);
                 throw auditError;

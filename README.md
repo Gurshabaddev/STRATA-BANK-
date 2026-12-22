@@ -4,9 +4,9 @@
 
 A fictional Indian bank for local development and training. All users, money, cards, loans and payment rails are simulated. Do not enter real information. Do not expose the demonstration to the internet.
 
-## Module 1 · Java 17, Spring Boot and Oracle XE
+## Modules 1 and 2 · Java 17, Spring Boot and Oracle XE
 
-Start with the [core engine and tests](core/README.md). The Java simulation is an isolated internal service. It uses fictional identities and has no web endpoints. The existing C++ and PostgreSQL applications below run independently.
+Start with the [Java simulation and tests](core/README.md). The isolated HTTPS service uses fictional users, simulated verification codes and a disposable Oracle database. The existing C++ and PostgreSQL applications below run independently.
 
 ## Open the original demo
 

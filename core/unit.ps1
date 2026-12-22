@@ -9,7 +9,7 @@ try {
     if (Test-Path -LiteralPath "$jdk\bin\java.exe") { $env:JAVA_HOME = $jdk }
     if (Test-Path -LiteralPath "$maven\mvn.cmd") { $env:PATH = "$maven;$env:PATH" }
     & mvn.cmd -B -ntp -f "$PSScriptRoot\pom.xml" clean package
-    if ($LASTEXITCODE -ne 0) { throw "Module 1 build failed with exit code $LASTEXITCODE" }
+    if ($LASTEXITCODE -ne 0) { throw "Java build failed with exit code $LASTEXITCODE" }
 } finally {
     $env:JAVA_HOME = $previousHome
     $env:PATH = $previousPath

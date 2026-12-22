@@ -18,8 +18,22 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
+        "spring.datasource.username=STRATA_REGRESSION",
+        "spring.datasource.password=${STRATA_REGRESSION_PASSWORD}"})
 class CoreBankIT {
+    @org.springframework.boot.test.context.TestConfiguration
+    static class LedgerOnly {
+        @org.springframework.context.annotation.Bean
+        @org.springframework.context.annotation.Primary
+        DatabaseCaller fixtureActor() {
+            return new DatabaseCaller() {
+                public String api() { return "strata_owner.bank_core."; }
+                public Object credential(long actor) { return actor; }
+                public Object auditCredential(long actor) { return actor; }
+            };
+        }
+    }
     @Autowired CoreBank bank;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;

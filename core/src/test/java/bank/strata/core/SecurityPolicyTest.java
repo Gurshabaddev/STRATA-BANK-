@@ -1,0 +1,54 @@
+package bank.strata.core;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+class SecurityPolicyTest {
+    @ParameterizedTest
+    @ValueSource(strings={"short","           ","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹"})
+    void passwordBounds(String password) {
+        assertFalse(SecurityService.validPassword(password));
+    }
+
+    @Test
+    void unicodePasswordsFitBCryptInputBytes() {
+        assertTrue(SecurityService.validPassword("₹".repeat(24)));
+        assertFalse(SecurityService.validPassword(null));
+    }
+
+    @Test
+    void tokensAndCodesHaveSeparateFormats() {
+        String a=SimulationInbox.token(), b=SimulationInbox.token();
+        assertNotEquals(a,b);
+        assertTrue(a.matches("[A-Za-z0-9_-]{43}"));
+        assertTrue(SecurityService.digest(a).matches("[0-9a-f]{64}"));
+        assertNotEquals(SecurityService.digest(a),SecurityService.digest(b));
+        assertNull(SecurityService.digest("1"));
+        assertTrue(SimulationInbox.code().matches("[0-9]{6}"));
+    }
+
+    @Test
+    void inboxUsesFreshReferencesOnly(@TempDir Path privatePath) throws Exception {
+        var inbox = new SimulationInbox(privatePath);
+        String ref=SimulationInbox.token();
+        inbox.deliver(ref,"012345","Sign in");
+        assertTrue(Files.readString(privatePath.resolve(ref+".txt")).contains("012345"));
+        assertThrows(IllegalStateException.class, () -> inbox.deliver(ref,"678901","Sign in"));
+        assertThrows(IllegalArgumentException.class, () -> inbox.deliver("../escape","678901","Sign in"));
+    }
+
+    @Test
+    void noAuthenticatedCallerCannotSelectAnActor() {
+        SecurityContextHolder.clearContext();
+        var caller = new SessionCaller();
+        assertThrows(BankException.class, () -> caller.credential(21));
+        assertEquals("strata_owner.bank_gate.",caller.api());
+    }
+}

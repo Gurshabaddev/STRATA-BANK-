@@ -1,8 +1,8 @@
 # STRATA BANK · delivery status
 
-## Module 1 · Java 17 and Oracle XE
+## Modules 1 and 2 · Java 17 and Oracle XE
 
-The [new core engine](core/README.md) has a [dedicated Oracle XE test workflow](.github/workflows/core.yml). Use that workflow's results for the Java implementation. The older deployment, backup and portal results below apply to the original C++ and PostgreSQL system only.
+The [new Java service](core/README.md) covers the ledger, sign-in, simulated MFA, permissions and audit events. The [Oracle XE workflow](.github/workflows/core.yml) verifies both modules. The older deployment, backup and portal results below apply to the original C++ and PostgreSQL system only.
 
 ## Original simulation
 

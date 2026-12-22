@@ -41,4 +41,16 @@ end;
 insert into transaction_limits values ('TRANSFER',100000,200000);
 insert into transaction_limits values ('DEPOSIT',500000,1000000);
 insert into transaction_limits values ('WITHDRAW',500000,1000000);
+-- Two existing, approved training customers for authenticated transfer tests.
+declare
+    alice number;
+    bob number;
+    receipt number;
+begin
+    bank_core.submit(10,'training-account-a','OPEN',101,null,null,alice);
+    bank_core.submit(10,'training-account-b','OPEN',102,null,null,bob);
+    bank_core.submit(10,'training-cash','DEPOSIT',alice,null,10000,receipt);
+    if alice<>1002 or bob<>1003 then raise_application_error(-20022,'Unexpected training account IDs'); end if;
+end;
+/
 commit;
