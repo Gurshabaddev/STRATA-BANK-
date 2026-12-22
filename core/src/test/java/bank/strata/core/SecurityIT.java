@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.*;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,10 +38,15 @@ class SecurityIT {
     private Cookie csrfCookie;
     private String csrf;
 
+    @AfterEach
+    void clearPendingTestAccess() {
+        fixture.update("delete from strata_owner.security_challenges");
+        fixture.update("update strata_owner.security_users set locked_until=null,failures=0,session_hash=null,renewal_hash=null");
+    }
+
     @BeforeEach
     void freshSession() throws Exception {
-        fixture.update("delete from strata_owner.security_challenges");
-        fixture.update("update strata_owner.security_users set locked_until=null,failures=0,session_hash=null");
+        clearPendingTestAccess();
         var response = send(get("/api/csrf"),200);
         csrfCookie=response.getCookie("__Host-Strata-CSRF");
         csrf=body(response).get("token").asText();

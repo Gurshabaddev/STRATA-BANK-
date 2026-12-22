@@ -151,10 +151,11 @@ el("events").ontoggle = async () => {
 (async () => {
   try {
     csrf = (await request("csrf")).token;
-    el("login").querySelector(".primary").disabled = false;
     try { await profile(); } catch (error) {
       if (error.message !== errors.UNAUTHENTICATED) throw error;
     }
+    el("login").querySelector(".primary").disabled = false;
+    for (const input of el("login").querySelectorAll("input")) input.disabled = false;
   } catch (error) {
     message(error.message);
   }

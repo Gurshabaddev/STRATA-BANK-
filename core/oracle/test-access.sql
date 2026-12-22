@@ -8,7 +8,7 @@ grant create session to strata_regression;
 grant execute on strata_owner.bank_core to strata_regression;
 grant select on strata_owner.security_users to strata_regression;
 grant select on strata_owner.security_challenges to strata_regression;
-grant update (idle_until,expires_at,locked_until,failures,session_hash) on strata_owner.security_users to strata_regression;
+grant update (idle_until,expires_at,locked_until,failures,session_hash,renewal_hash) on strata_owner.security_users to strata_regression;
 grant update (expires_at,issued_at) on strata_owner.security_challenges to strata_regression;
 grant delete on strata_owner.security_challenges to strata_regression;
 grant update (enabled) on strata_owner.actors to strata_regression;

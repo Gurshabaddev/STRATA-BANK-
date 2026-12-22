@@ -13,13 +13,19 @@ try {
     page.setDefaultTimeout(12000);
     const failures = [];
     page.on('pageerror', () => failures.push('script error'));
+    page.on('response', response => {
+      const path = new URL(response.url()).pathname;
+      if (path.startsWith('/api/')) console.log('HTTPS',width,response.request().method(),path,response.status());
+    });
     await page.goto(origin);
     await page.getByText(/Educational simulation/).waitFor();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     const password = read(username + '.password');
     await page.getByLabel('Username', {exact: true}).fill(username);
     await page.getByLabel('Password', {exact: true}).fill(password);
+    const submitted = page.waitForResponse(res => res.url()===origin+'/api/login');
     await page.getByRole('button', {name: 'Continue'}).click();
+    assert.equal((await submitted).status(),200,'Expected a sign-in challenge');
     await page.getByText('Verify sign-in').waitFor();
     const file = await page.locator('#reference').textContent();
     assert(/^[\w-]{43}\.msg$/.test(file));
