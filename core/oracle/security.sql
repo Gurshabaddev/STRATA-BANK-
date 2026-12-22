@@ -2,18 +2,19 @@
 create table security_users (
     actor_id number(12) primary key references actors,
     login_name varchar2(32) not null unique,
-    password_hash varchar2(100) not null,
+    password_hash varchar2(255) not null,
+    last_totp_step number(15),
     failures number(2) default 0 not null,
     locked_until timestamp with time zone,
     session_hash varchar2(64) unique,
     idle_until timestamp with time zone,
     expires_at timestamp with time zone,
     check (regexp_like(login_name,'^[a-z][a-z0-9_]{1,31}$','c')),
-    check (length(password_hash)=60 and substr(password_hash,1,4)='$2a$')
+    check (length(password_hash)>80 and substr(password_hash,1,10)='$argon2id$')
 );
 create table security_challenges (
     actor_id number(12) references security_users,
-    purpose varchar2(12) check (purpose in ('LOGIN','TRANSFER')),
+    purpose varchar2(12) check (purpose in ('LOGIN','TOTP','TRANSFER')),
     ref_hash varchar2(64) not null unique,
     code_tag varchar2(64) not null,
     tries number(1) default 0 not null check (tries between 0 and 2),
@@ -25,7 +26,7 @@ create table security_challenges (
     amount number(19,2),
     request_key varchar2(80),
     primary key (actor_id,purpose),
-    check (purpose='LOGIN' or (session_hash is not null and source_id is not null
+    check (purpose in ('LOGIN','TOTP') or (session_hash is not null and source_id is not null
            and target_id is not null and amount>0 and request_key is not null))
 );
 

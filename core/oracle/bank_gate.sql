@@ -4,7 +4,7 @@ create or replace package bank_gate authid definer as
     procedure begin_login(p_login varchar2,p_verified varchar2,p_ref varchar2,p_tag varchar2,p_status out varchar2);
     procedure begin_payment(p_token varchar2,p_source number,p_target number,p_amount number,
                             p_key varchar2,p_ref varchar2,p_tag varchar2,p_status out varchar2);
-    procedure confirm_code(p_mode varchar2,p_ref varchar2,p_tag varchar2,p_token varchar2,p_status out varchar2);
+    procedure confirm_code(p_mode varchar2,p_ref varchar2,p_tag varchar2,p_token varchar2,p_step number,p_status out varchar2);
     procedure sign_out(p_token varchar2,p_status out varchar2);
     procedure change_password(p_token varchar2,p_verified varchar2,p_new varchar2,p_status out varchar2);
     procedure web_event(p_token varchar2,p_event varchar2,p_reason varchar2);
@@ -102,6 +102,7 @@ create or replace package body bank_gate as
 
     procedure begin_login(p_login varchar2,p_verified varchar2,p_ref varchar2,p_tag varchar2,p_status out varchar2) is
         u security_users%rowtype;
+        factor varchar2(12) := case when p_login='admin' then 'TOTP' else 'LOGIN' end;
     begin
         p_status := 'INVALID_LOGIN';
         begin
@@ -115,12 +116,12 @@ create or replace package body bank_gate as
         elsif p_verified is null or p_verified<>u.password_hash then
             fail_login(u.actor_id);
             record_event(u.actor_id,'LOGIN','DENIED');
-        elsif not can_issue(u.actor_id,'LOGIN') then
+        elsif not can_issue(u.actor_id,factor) then
             record_event(u.actor_id,'LOGIN','THROTTLED');
         else
-            delete from security_challenges where actor_id=u.actor_id and purpose='LOGIN';
+            delete from security_challenges where actor_id=u.actor_id and purpose=factor;
             insert into security_challenges(actor_id,purpose,ref_hash,code_tag,expires_at)
-            values (u.actor_id,'LOGIN',p_ref,p_tag,systimestamp+interval '3' minute);
+            values (u.actor_id,factor,p_ref,p_tag,systimestamp+interval '3' minute);
             record_event(u.actor_id,'LOGIN','OTP_ISSUED');
             p_status := 'OK';
         end if;
@@ -156,7 +157,7 @@ create or replace package body bank_gate as
     end;
 
     -- Return expected failures instead of raising: a wrong guess must commit its attempt counter.
-    procedure confirm_code(p_mode varchar2,p_ref varchar2,p_tag varchar2,p_token varchar2,p_status out varchar2) is
+    procedure confirm_code(p_mode varchar2,p_ref varchar2,p_tag varchar2,p_token varchar2,p_step number,p_status out varchar2) is
         u security_users%rowtype;
         challenge security_challenges%rowtype;
         expected_id number;
@@ -164,7 +165,7 @@ create or replace package body bank_gate as
         op varchar2(20);
     begin
         p_status := 'INVALID_CODE';
-        op := case when p_mode='LOGIN' then 'LOGIN_MFA' else 'TRANSFER_MFA' end;
+        op := case when p_mode='TRANSFER' then 'TRANSFER_MFA' else 'LOGIN_MFA' end;
         begin
             select actor_id into expected_id from security_challenges where ref_hash=p_ref and purpose=p_mode;
             select * into u from security_users where actor_id=expected_id for update wait 15;
@@ -184,7 +185,9 @@ create or replace package body bank_gate as
             record_event(expected_id,op,'EXPIRED');
             return;
         end if;
-        if p_tag is null or p_tag<>challenge.code_tag then
+        if p_tag is null or p_tag<>challenge.code_tag or (p_mode='TOTP' and
+           (p_step is null or p_step<=nvl(u.last_totp_step,-1) or
+            abs(floor((cast(sys_extract_utc(systimestamp) as date)-date '1970-01-01')*2880)-p_step)>1)) then
             if challenge.tries>=2 then
                 delete from security_challenges where ref_hash=p_ref;
                 record_event(expected_id,op,'ATTEMPTS_EXHAUSTED');
@@ -196,9 +199,10 @@ create or replace package body bank_gate as
             return;
         end if;
         delete from security_challenges where ref_hash=p_ref;
-        if p_mode='LOGIN' then
+        if p_mode in ('LOGIN','TOTP') then
             delete from security_challenges where actor_id=expected_id;
             update security_users set session_hash=p_token,failures=0,locked_until=null,
+                   last_totp_step=case when p_mode='TOTP' then p_step else last_totp_step end,
                    idle_until=systimestamp+interval '15' minute,expires_at=systimestamp+interval '8' hour
              where actor_id=expected_id;
             record_event(expected_id,op,'OK');

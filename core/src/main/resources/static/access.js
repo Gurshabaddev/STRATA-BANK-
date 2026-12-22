@@ -35,6 +35,7 @@ const errors = {
 async function request(path, payload) {
   const options = {cache:"no-store", credentials:"same-origin"};
   if (payload !== undefined) {
+    csrf = (await request("csrf")).token;
     options.method = "POST";
     options.headers = {"Content-Type":"application/json", "X-XSRF-TOKEN":csrf};
     options.body = JSON.stringify(payload);
@@ -89,7 +90,14 @@ bind("login", async values => {
   const challenge = await request("login", values);
   show("step");
   reference = challenge.reference;
-  el("reference").textContent = reference + ".txt";
+  const authenticator = reference.length === 45 && reference.startsWith("T-");
+  el("reference").textContent = authenticator ? "admin.totp" : reference + ".msg";
+  el("step").querySelector("p").textContent = authenticator
+    ? "Read the current code from the simulated authenticator using the local inbox command."
+    : "Read this message with the local inbox command on the host computer.";
+  el("verify").querySelector("small").textContent = authenticator
+    ? "Codes change every 30 seconds. A code can only be used once."
+    : "Expires in 3 minutes. You have 3 attempts.";
   el("verify").elements.code.focus();
 });
 bind("verify", async ({code}) => {

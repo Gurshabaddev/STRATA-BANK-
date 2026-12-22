@@ -1,10 +1,10 @@
 import { chromium } from 'playwright';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 
 const origin = 'https://127.0.0.1:8443';
-const inbox = process.env.STRATA_INBOX;
+const read = file => execFileSync("java", ["-jar", "target/core-1.0.0-SNAPSHOT.jar",
+  "read-simulation", file], {encoding:"utf8"}).trim();
 const browser = await chromium.launch({channel: 'chrome', headless: true});
 try {
   for (const [username, width] of [['alice', 390], ['auditor', 1366]]) {
@@ -16,14 +16,14 @@ try {
     await page.goto(origin);
     await page.getByText(/Educational simulation/).waitFor();
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-    const password = await readFile(join(inbox, username + '.password'), 'utf8');
+    const password = read(username + '.password');
     await page.getByLabel('Username', {exact: true}).fill(username);
     await page.getByLabel('Password', {exact: true}).fill(password);
     await page.getByRole('button', {name: 'Continue'}).click();
     await page.getByText('Verify sign-in').waitFor();
     const file = await page.locator('#reference').textContent();
-    assert(/^[\w-]{43}\.txt$/.test(file));
-    const note = await readFile(join(inbox, file), 'utf8');
+    assert(/^[\w-]{43}\.msg$/.test(file));
+    const note = read(file);
     const code = note.match(/Code (\d{6})/)[1];
     assert(!((await page.locator('body').innerText()).includes('Code '+code)));
     await page.getByLabel('One-time code').fill(code);
@@ -41,7 +41,10 @@ try {
       assert(await page.locator('#events').isHidden());
       assert.equal((await context.request.get(origin+'/api/audit')).status(), 403);
     }
-    await page.getByRole('button', {name:'Sign out'}).click();
+    const signingOut = page.waitForResponse(res => res.url()===origin+'/api/logout');
+    await page.getByRole('button', {name:'Sign out',exact:true}).click();
+    const response = await signingOut;
+    assert.equal(response.status(),200,'Expected the logout endpoint to accept the session and CSRF token');
     await page.getByText('Welcome back').waitFor();
     assert.equal((await context.request.get(origin+'/api/me')).status(), 401);
     assert.equal(failures.length,0);

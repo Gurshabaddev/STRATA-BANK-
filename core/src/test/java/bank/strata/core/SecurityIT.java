@@ -6,8 +6,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -24,7 +22,6 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -34,7 +31,7 @@ class SecurityIT {
     @Autowired MockMvc web;
     @Autowired JdbcTemplate app;
     @Autowired ObjectMapper json;
-    private final Path inbox=Path.of(System.getenv("STRATA_INBOX"));
+    private final SimulationInbox inbox=SimulationInbox.local();
     private final JdbcTemplate fixture = new JdbcTemplate(new DriverManagerDataSource(
             System.getenv("STRATA_JDBC_URL"),"STRATA_REGRESSION",System.getenv("STRATA_REGRESSION_PASSWORD")));
     private Cookie csrfCookie;
@@ -67,7 +64,7 @@ class SecurityIT {
         return json.readTree(response.getContentAsByteArray());
     }
 
-    private String password(String name) throws Exception { return Files.readString(inbox.resolve(name+".password")); }
+    private String password(String name) { return inbox.read(name+".password"); }
 
     private String login(String name,String password) throws Exception {
         var response = send(postJson("login",Map.of("username",name,"password",password),null),200);
@@ -78,8 +75,8 @@ class SecurityIT {
     }
 
     private String otp(String ref) throws Exception {
-        var lines=Files.readAllLines(inbox.resolve(ref+".txt"));
-        return lines.stream().filter(s -> s.startsWith("Code ")).findFirst().orElseThrow().substring(5);
+        if (ref.length()==45) return inbox.authenticator(java.time.Instant.now().getEpochSecond()/30);
+        return inbox.read(ref+".msg").lines().filter(s -> s.startsWith("Code ")).findFirst().orElseThrow().substring(5);
     }
 
     private String wrong(String ref) throws Exception { return "000000".equals(otp(ref)) ? "000001":"000000"; }
@@ -109,7 +106,8 @@ class SecurityIT {
     void credentialsAreSaltedAndSessionIsHashed() throws Exception {
         String password=password("alice");
         String hash=fixture.queryForObject("select password_hash from strata_owner.security_users where actor_id=1",String.class);
-        assertTrue(new BCryptPasswordEncoder().matches(password,hash));
+        assertTrue(hash.startsWith("$argon2id$"));
+        assertTrue(SimulationInbox.encoder().matches(password,hash));
         String ref=login("alice",password);
         String tag=fixture.queryForObject("select code_tag from strata_owner.security_challenges where actor_id=1",String.class);
         assertTrue(tag.matches("[a-f0-9]{64}"));
@@ -220,7 +218,14 @@ class SecurityIT {
     @Test
     void auditIsRedactedAndAccessibleOnlyWithAnActiveGrant() throws Exception {
         for(var name:List.of("admin","auditor")) {
-            var s=signIn(name);
+            var ref=login(name,password(name));
+            var first=answer(ref);
+            var s=send(postJson("mfa",first,null),200).getCookie(WebSecurity.COOKIE);
+            if (name.equals("admin")) {
+                assertTrue(ref.startsWith("T-"));
+                String next=login(name,password(name));
+                send(postJson("mfa",Map.of("reference",next,"code",first.get("code")),null),401);
+            }
             var response=send(get("/api/audit").cookie(s),200);
             assertTrue(body(response).size()>0);
             assertFalse(response.getContentAsString().contains(s.getValue()));
@@ -236,6 +241,41 @@ class SecurityIT {
         } finally {
             fixture.update("update strata_owner.role_grants set role_name='AUDITOR' where actor_id=20");
         }
+    }
+
+    @Test
+    void concurrentLoginCodeCanMintOnlyOneSession() throws Exception {
+        String ref=login("alice",password("alice"));
+        var pool=Executors.newFixedThreadPool(2);
+        try {
+            var start=new CyclicBarrier(2);
+            Callable<Integer> attempt=() -> {
+                start.await(10,TimeUnit.SECONDS);
+                return web.perform(postJson("mfa",answer(ref),null).secure(true))
+                        .andReturn().getResponse().getStatus();
+            };
+            var first=pool.submit(attempt);
+            var second=pool.submit(attempt);
+            assertEquals(List.of(200,401),java.util.stream.Stream.of(first.get(20,TimeUnit.SECONDS),
+                    second.get(20,TimeUnit.SECONDS)).sorted().toList());
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void expiredExhaustedAndSignedOutPaymentsCannotPost() throws Exception {
+        Cookie s=signIn("alice");
+        String expired=payment(s,"11",UUID.randomUUID().toString());
+        fixture.update("update strata_owner.security_challenges set expires_at=systimestamp-interval '1' second");
+        send(postJson("transfers/confirm",answer(expired),s),401);
+        String exhausted=payment(s,"12",UUID.randomUUID().toString());
+        for(int i=0;i<3;i++) send(postJson("transfers/confirm",
+                Map.of("reference",exhausted,"code",wrong(exhausted)),s),401);
+        send(postJson("transfers/confirm",answer(exhausted),s),401);
+        String beforeLogout=payment(s,"13",UUID.randomUUID().toString());
+        send(postJson("logout",Map.of(),s),200);
+        send(postJson("transfers/confirm",answer(beforeLogout),signIn("alice")),401);
     }
 
     @Test
@@ -268,7 +308,7 @@ class SecurityIT {
         send(postJson("transfers/challenge",bad,alice),400);
         send(postJson("transfers/challenge",Map.of("source",1002,"target",1003,"amount","1.00","key",key),bob),403);
         String ref=payment(alice,"25.50",key);
-        assertTrue(Files.readString(inbox.resolve(ref+".txt")).contains("25.50 from 1002 to 1003"));
+        assertTrue(inbox.read(ref+".msg").contains("25.50 from 1002 to 1003"));
         send(postJson("mfa",answer(ref),null),401);
         send(postJson("transfers/confirm",answer(ref),bob),401);
         send(postJson("transfers/confirm",Map.of("reference",ref,"code",otp(ref),"amount","30"),alice),400);

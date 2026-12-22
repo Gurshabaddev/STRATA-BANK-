@@ -9,6 +9,7 @@ private_dir=$(mktemp -d /tmp/strata-security.XXXXXXXX)
 export STRATA_INBOX="$private_dir/inbox"
 mkdir "$STRATA_INBOX"
 export STRATA_OTP_KEY="$(openssl rand -hex 32)"
+export STRATA_DELIVERY_KEY="$(openssl rand -hex 32)"
 export STRATA_TLS_STORE="file:$private_dir/local.p12"
 export STRATA_TLS_PASSWORD="$(openssl rand -hex 22)"
 export STRATA_XE_PASSWORD="Xe$(openssl rand -hex 12)"
@@ -41,7 +42,8 @@ rm -- "$STRATA_INBOX/users.sql"
 address=$(compose port xe 1521)
 export STRATA_JDBC_URL="jdbc:oracle:thin:@//$address/XEPDB1"
 if [[ "$mode" == demo ]]; then
-    printf 'STRATA BANK SIMULATION\nOpen https://127.0.0.1:8443\nPrivate simulation inbox: %s\n' "$STRATA_INBOX"
+    printf '%s' "$STRATA_DELIVERY_KEY" > "$private_dir/delivery.key"
+    printf 'STRATA BANK SIMULATION\nOpen https://127.0.0.1:8443\nIn a second terminal from the repository root run\nbash core/inbox.sh %s alice.password\n' "$private_dir"
     java -jar "$jar"
     exit
 fi

@@ -18,7 +18,7 @@ class SecurityPolicyTest {
     }
 
     @Test
-    void unicodePasswordsFitBCryptInputBytes() {
+    void unicodePasswordsRespectTheByteLimit() {
         assertTrue(SecurityService.validPassword("₹".repeat(24)));
         assertFalse(SecurityService.validPassword(null));
     }
@@ -36,12 +36,17 @@ class SecurityPolicyTest {
 
     @Test
     void inboxUsesFreshReferencesOnly(@TempDir Path privatePath) throws Exception {
-        var inbox = new SimulationInbox(privatePath);
+        var inbox = new SimulationInbox(privatePath,new byte[32]);
         String ref=SimulationInbox.token();
         inbox.deliver(ref,"012345","Sign in");
-        assertTrue(Files.readString(privatePath.resolve(ref+".txt")).contains("012345"));
+        assertTrue(inbox.read(ref+".msg").contains("012345"));
+        assertFalse(new String(Files.readAllBytes(privatePath.resolve(ref+".msg")),
+                java.nio.charset.StandardCharsets.ISO_8859_1).contains("012345"));
         assertThrows(IllegalStateException.class, () -> inbox.deliver(ref,"678901","Sign in"));
         assertThrows(IllegalArgumentException.class, () -> inbox.deliver("../escape","678901","Sign in"));
+        String swapped = SimulationInbox.token()+".msg";
+        Files.copy(privatePath.resolve(ref+".msg"), privatePath.resolve(swapped));
+        assertThrows(IllegalStateException.class, () -> inbox.read(swapped));
     }
 
     @Test

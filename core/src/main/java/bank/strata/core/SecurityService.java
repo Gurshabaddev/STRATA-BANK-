@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.sql.Types;
 import java.util.HexFormat;
 import java.util.Locale;
@@ -15,7 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -27,14 +28,15 @@ final class SecurityService {
     private final TransactionTemplate tx;
     private final SimulationInbox inbox;
     private final SecretKeySpec secret;
-    private final BCryptPasswordEncoder passwords = new BCryptPasswordEncoder(11);
+    private final Argon2PasswordEncoder passwords = SimulationInbox.encoder();
     private final String dummy = passwords.encode(SimulationInbox.token());
 
     SecurityService(JdbcTemplate jdbc, PlatformTransactionManager manager,
-                    @Value("${STRATA_INBOX}") String path, @Value("${STRATA_OTP_KEY}") String key) {
+                    @Value("${STRATA_INBOX}") String path, @Value("${STRATA_OTP_KEY}") String key,
+                    @Value("${STRATA_DELIVERY_KEY}") String deliveryKey) {
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(manager);
-        this.inbox = new SimulationInbox(Path.of(path));
+        this.inbox = new SimulationInbox(Path.of(path),HexFormat.of().parseHex(deliveryKey));
         if (!key.matches("[0-9a-fA-F]{64}")) throw new IllegalStateException("Missing simulation OTP key");
         this.secret = new SecretKeySpec(HexFormat.of().parseHex(key), "HmacSHA256");
     }
@@ -49,11 +51,14 @@ final class SecurityService {
 
     private String tag(String purpose, String reference, String code) {
         if (digest(reference) == null || code == null || !code.matches("[0-9]{6}")) return null;
+        return proofFor(purpose + "|" + reference + "|" + code);
+    }
+
+    private String proofFor(String context) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(secret);
-            return HexFormat.of().formatHex(mac.doFinal(
-                    (purpose + "|" + reference + "|" + code).getBytes(StandardCharsets.US_ASCII)));
+            return HexFormat.of().formatHex(mac.doFinal(context.getBytes(StandardCharsets.US_ASCII)));
         } catch (GeneralSecurityException ex) { throw new IllegalStateException(ex); }
     }
 
@@ -99,7 +104,7 @@ final class SecurityService {
     private String issue(String ref, String code, String description, Supplier<String> authorize) {
         String status = tx.execute(s -> {
             String result = authorize.get();
-            if ("OK".equals(result)) inbox.deliver(ref, code, description);
+            if ("OK".equals(result) && code!=null) inbox.deliver(ref, code, description);
             return result;
         });
         requireOk(status);
@@ -114,17 +119,33 @@ final class SecurityService {
         String name = username == null ? "" : username.strip().toLowerCase(Locale.ROOT);
         String login = name.matches("[a-z][a-z0-9_]{1,31}") ? name : "?";
         String proof = verified(login, password);
-        String ref = SimulationInbox.token(), code = SimulationInbox.code();
-        return issue(ref,code,"Sign in as " + login, () ->
+        boolean totp = "admin".equals(login);
+        String ref = SimulationInbox.token(), code = totp ? null : SimulationInbox.code();
+        String issued = issue(ref,code,"Sign in as " + login, () ->
                 call("strata_owner.bank_gate.begin_login(?,?,?,?,?)",
-                        login,proof,digest(ref),tag("LOGIN",ref,code)));
+                        login,proof,digest(ref),totp ? proofFor("TOTP|" + ref) : tag("LOGIN",ref,code)));
+        return totp ? "T-"+issued : issued;
     }
 
     String verifyLogin(String ref, String code) {
         String token = SimulationInbox.token();
-        requireOk(tx.execute(s -> call("strata_owner.bank_gate.confirm_code(?,?,?,?,?)",
-                "LOGIN",digest(ref),tag("LOGIN",ref,code),digest(token))));
+        boolean totp = ref!=null && ref.length()==45 && ref.startsWith("T-");
+        String raw = totp ? ref.substring(2) : ref;
+        long step = totp ? authenticatorStep(code) : -1;
+        String proof = totp ? (step<0 ? null : proofFor("TOTP|" + raw)) : tag("LOGIN",raw,code);
+        requireOk(tx.execute(s -> call("strata_owner.bank_gate.confirm_code(?,?,?,?,?,?)",
+                totp ? "TOTP" : "LOGIN",digest(raw),proof,digest(token),step)));
         return token;
+    }
+
+    private long authenticatorStep(String code) {
+        if (code==null || !code.matches("[0-9]{6}")) return -1;
+        long now = Instant.now().getEpochSecond()/30;
+        for (long step=now; step>=now-1; step--) {
+            if (MessageDigest.isEqual(inbox.authenticator(step).getBytes(StandardCharsets.US_ASCII),
+                    code.getBytes(StandardCharsets.US_ASCII))) return step;
+        }
+        return -1;
     }
 
     String payment(LoginSession user, long from, long to, BigDecimal amount, String key) {
@@ -144,8 +165,8 @@ final class SecurityService {
     }
 
     long confirmPayment(LoginSession user, String ref, String code) {
-        String result = tx.execute(s -> call("strata_owner.bank_gate.confirm_code(?,?,?,?,?)",
-                "TRANSFER",digest(ref),tag("TRANSFER",ref,code),user.digest()));
+        String result = tx.execute(s -> call("strata_owner.bank_gate.confirm_code(?,?,?,?,?,?)",
+                "TRANSFER",digest(ref),tag("TRANSFER",ref,code),user.digest(),-1));
         if (result == null || !result.matches("[0-9]+")) throw new BankException(result==null ? "DENIED" : result);
         return Long.parseLong(result);
     }
