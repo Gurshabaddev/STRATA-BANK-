@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0c3c38">
+  <title>Secure access · STRATA BANK Simulation</title>
+  <link rel="stylesheet" href="/access.css">
+  <script src="/access.js" defer></script>
+</head>
+<body>
+  <main>
+    <section class="brand" aria-label="Strata Bank">
+      <div class="logo">
+        <svg viewBox="0 0 44 42" width="44" height="42" fill="currentColor" aria-hidden="true">
+          <path d="M3 11 23 1h18L21 11zM3 25l20-10h18L21 25zM3 39l20-10h18L21 39z"/>
+        </svg>
+        STRATA <span>BANK</span>
+      </div>
+      <div class="intro">
+        <div class="kicker">STRATA &nbsp; / &nbsp; DIGITAL BANKING</div>
+        <h1>A more secure<br>way <em>in.</em></h1>
+        <p>Sign in with your password and a one-time code from the simulation inbox.</p>
+      </div>
+      <svg viewBox="0 0 700 510" preserveAspectRatio="none" class="landscape" aria-hidden="true">
+        <defs>
+          <linearGradient id="sun" x2="0" y2="1">
+            <stop stop-color="#f1d590"/><stop offset="1" stop-color="#deb46a"/>
+          </linearGradient>
+          <pattern id="lines" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+            <path d="M1 0v7" stroke="#d1eedc" stroke-opacity=".2"/>
+          </pattern>
+        </defs>
+        <circle cx="518" cy="205" r="100" fill="url(#sun)"/>
+        <path d="M0 245 163 170 322 245 505 184 700 241V510H0" fill="#87b8a0"/>
+        <path d="M0 304 222 227 403 293 700 150V510H0" fill="#478775"/>
+        <path d="M0 174 420 329 700 270V510H0" fill="#256757"/>
+        <path d="M0 174 420 329 700 270V510H0" fill="url(#lines)"/>
+        <path d="M0 350 182 300 329 342 700 211V510H0" fill="#124f48"/>
+        <path d="M0 242 512 422 700 358V510H0" fill="#09332f"/>
+        <path d="m0 292 496 165 204-70m-700-58 494 156 206-69m-700-55 493 152 207-70" fill="none" stroke="#699486" opacity=".55"/>
+      </svg>
+      <div class="simulation"><i></i> Educational simulation <span>·</span> No real money</div>
+    </section>
+    <section class="access">
+      <div class="panel">
+        <div class="eyebrow">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 2 3 6v6c0 5 5 9 9 10 4-1 9-5 9-10V6zM8 12l3 3 5-6"/></svg>
+          Secure access
+        </div>
+        <div id="signIn">
+          <h2>Welcome back</h2>
+          <p>Use your fictional STRATA login details.</p>
+          <form id="login">
+            <label>Username<input name="username" autocomplete="username" required maxlength="32" placeholder="Enter username" autocapitalize="none"></label>
+            <label for="password">Password</label>
+            <div class="password">
+              <input id="password" name="password" type="password" required maxlength="72" placeholder="Enter password" autocomplete="current-password">
+              <button type="button" id="reveal" aria-label="Show password" aria-pressed="false">
+                <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+            <button class="primary" disabled>Continue <span aria-hidden="true">→</span></button>
+          </form>
+        </div>
+        <div id="step" hidden>
+          <h2>Verify sign-in</h2>
+          <p>Open this file in the private simulation inbox on the host computer.</p>
+          <code id="reference"></code>
+          <form id="verify">
+            <label>One-time code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6 digits" required></label>
+            <small>Expires in 3 minutes. You have 3 attempts.</small>
+            <button class="primary">Verify code <span aria-hidden="true">→</span></button>
+          </form>
+          <button id="back" type="button" class="subtle">Return to sign-in</button>
+        </div>
+        <div id="profile" hidden>
+          <h2>Signed in</h2>
+          <p id="identity"></p>
+          <div class="notice">Password and one-time code verified. Your session ends after 15 minutes of inactivity.</div>
+          <details>
+            <summary>Change password</summary>
+            <form id="change">
+              <input type="text" hidden id="username" autocomplete="username">
+              <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+              <label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="12" required></label>
+              <small>Use at least 12 characters and at most 72 UTF-8 bytes. Changing your password signs you out.</small>
+              <button class="primary">Save and sign out</button>
+            </form>
+          </details>
+          <details id="events" hidden>
+            <summary>Audit log</summary>
+            <div id="eventList" tabindex="0" aria-label="Recent audit events"></div>
+          </details>
+          <button class="primary" id="logout">Sign out <span aria-hidden="true">→</span></button>
+        </div>
+        <p role="status" aria-live="polite" id="message"></p>
+        <footer><strong>Training environment</strong><br>Never enter real banking details or personal information.</footer>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

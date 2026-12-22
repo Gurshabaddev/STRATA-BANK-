@@ -24,7 +24,13 @@ trap cleanup EXIT
 keytool -genkeypair -alias strata -keyalg RSA -keysize 2048 -storetype PKCS12 \
     -keystore "$private_dir/local.p12" -storepass:env STRATA_TLS_PASSWORD -validity 2 \
     -dname "CN=localhost" -ext SAN=dns:localhost,ip:127.0.0.1
-mvn -B -ntp clean package -DskipTests
+maven=(mvn -B -ntp)
+if ! "${maven[@]}" clean package -DskipTests | tee "$private_dir/build.log"; then
+    grep -Eq 'HTTP Status: 429|status code: 429|Could not transfer artifact' "$private_dir/build.log" || exit 1
+    echo "Central download failed. Retrying with the Google mirror of Maven Central."
+    maven+=(-s maven-mirror.xml)
+    "${maven[@]}" clean package -DskipTests
+fi
 jar=target/core-1.0.0-SNAPSHOT.jar
 java -jar "$jar" seed-simulation
 compose up -d --wait --wait-timeout 360 xe
@@ -42,6 +48,17 @@ fi
 export STRATA_REGRESSION_PASSWORD="Test$(openssl rand -hex 12)"
 printf 'define test_password = %s\n@/strata/test-access.sql\n' "$STRATA_REGRESSION_PASSWORD" |
     compose exec -T xe sqlplus -s -L / as sysdba
-mvn -B -ntp verify
+"${maven[@]}" verify
 compose exec -T xe sqlplus -s -L / as sysdba @/strata/verify.sql | tee target/oracle-checks.log
 grep -q 'STRATA MODULE 1 VERIFIED' target/oracle-checks.log
+if [[ "${STRATA_BROWSER_TESTS:-0}" == 1 ]]; then
+    unset STRATA_REGRESSION_PASSWORD
+    java -jar "$jar" > "$private_dir/server.log" 2>&1 &
+    server_pid=$!
+    for attempt in {1..60}; do
+        if curl --silent --insecure --fail https://127.0.0.1:8443/api/csrf >/dev/null; then break; fi
+        kill -0 "$server_pid" || { echo "Server stopped during startup"; exit 1; }
+        sleep 1
+    done
+    node browser.mjs
+fi
