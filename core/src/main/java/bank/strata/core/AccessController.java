@@ -39,16 +39,33 @@ final class AccessController {
         return new Challenge(auth.login(request.username(), request.password()));
     }
 
-    private static void cookie(HttpServletResponse response, String value) {
-        var builder = ResponseCookie.from(WebSecurity.COOKIE, value).httpOnly(true)
+    private static void cookie(HttpServletResponse response, String name, String value) {
+        var builder = ResponseCookie.from(name, value).httpOnly(true)
                 .secure(true).sameSite("Strict").path("/");
         if (value.isEmpty()) builder.maxAge(0);
         response.addHeader("Set-Cookie",builder.build().toString());
     }
 
+    private static void cookies(HttpServletResponse response, SecurityService.SessionKeys keys) {
+        cookie(response,WebSecurity.COOKIE,keys==null ? "" : keys.session());
+        cookie(response,WebSecurity.RENEWAL,keys==null ? "" : keys.renewal());
+    }
+
     @PostMapping("/mfa")
-    void mfa(@RequestBody Verify request, HttpServletResponse response) {
-        cookie(response,auth.verifyLogin(request.reference(), request.code()));
+    void mfa(@RequestBody Verify request, HttpServletResponse response,
+             @RequestHeader(name="User-Agent",required=false) String agent) {
+        cookies(response,auth.verifyLogin(request.reference(), request.code(),agent));
+    }
+
+    @PostMapping("/refresh")
+    void refresh(@AuthenticationPrincipal LoginSession user,HttpServletResponse response,
+                 @CookieValue(name=WebSecurity.RENEWAL, required=false) String previous) {
+        cookies(response,auth.renew(user,previous));
+    }
+
+    @GetMapping("/devices")
+    List<CoreBank.Device> devices(@AuthenticationPrincipal LoginSession user) {
+        return bank.devices(user.actor());
     }
 
     @GetMapping("/me")
@@ -60,14 +77,14 @@ final class AccessController {
     @PostMapping("/logout")
     void logout(@AuthenticationPrincipal LoginSession user,HttpServletResponse response) {
         auth.logout(user);
-        cookie(response,"");
+        cookies(response,null);
     }
 
     @PostMapping("/password")
     void password(@AuthenticationPrincipal LoginSession user,@RequestBody Password request,
                   HttpServletResponse response) {
         auth.changePassword(user,request.currentPassword(),request.newPassword());
-        cookie(response,"");
+        cookies(response,null);
     }
 
     @GetMapping("/accounts/{account}/balance")
@@ -110,13 +127,13 @@ final class AccessController {
 
     @ExceptionHandler({HttpMessageNotReadableException.class,MethodArgumentTypeMismatchException.class})
     ResponseEntity<Map<String,String>> invalid(HttpServletRequest req) {
-        auth.audit(WebSecurity.digest(req),"HTTP","INVALID");
+        auth.audit(WebSecurity.digest(req),WebSecurity.operation(req),"INVALID");
         return ResponseEntity.badRequest().body(Map.of("error","INVALID_REQUEST"));
     }
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<Map<String,String>> unavailable(HttpServletRequest req) {
-        auth.audit(WebSecurity.digest(req),"HTTP","FAILED");
+        auth.audit(WebSecurity.digest(req),WebSecurity.operation(req),"FAILED");
         return ResponseEntity.internalServerError().body(Map.of("error","UNAVAILABLE"));
     }
 }

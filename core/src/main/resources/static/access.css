@@ -49,6 +49,7 @@ details summary{display:list-item;padding-top:12px}
 details form{margin-top:18px}
 #eventList{max-height:240px;overflow-y:auto;font:13px/1.7 monospace;overflow-wrap:anywhere}
 #eventList div{padding:8px 0;border-bottom:1px solid #d9dfdb}
+#deviceList{margin:8px 0 22px;color:#536960;font-size:14px;line-height:2}
 @media(max-width:800px){
   main{display:block}
   .brand{padding:26px 7%;min-height:0}

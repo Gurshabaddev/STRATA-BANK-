@@ -27,6 +27,26 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @ConditionalOnWebApplication
 class WebSecurity {
     static final String COOKIE = "__Host-Strata";
+    static final String RENEWAL = "__Host-Strata-Renewal";
+    static String operation(HttpServletRequest request) {
+        return switch (request.getRequestURI()) {
+            case "/api/login" -> "LOGIN";
+            case "/api/mfa" -> "LOGIN_MFA";
+            case "/api/logout" -> "LOGOUT";
+            case "/api/me" -> "PROFILE";
+            case "/api/devices" -> "DEVICES";
+            case "/api/password" -> "PASSWORD";
+            case "/api/refresh" -> "REFRESH";
+            case "/api/audit" -> "AUDIT";
+            case "/api/transfers/challenge" -> "TRANSFER_OTP";
+            case "/api/transfers/confirm" -> "TRANSFER_MFA";
+            default -> {
+                if (request.getRequestURI().startsWith("/api/accounts/")) yield "BALANCE";
+                if (request.getRequestURI().startsWith("/api/receipts/")) yield "RECEIPT";
+                yield "HTTP";
+            }
+        };
+    }
     static String digest(HttpServletRequest request) {
         if (request.getCookies()!=null) {
             for (Cookie cookie : request.getCookies()) {
@@ -41,10 +61,16 @@ class WebSecurity {
         var csrf = new CookieCsrfTokenRepository();
         csrf.setCookieName("__Host-Strata-CSRF");
         csrf.setCookieCustomizer(c -> c.secure(true).httpOnly(true).sameSite("Strict").path("/"));
+        var limiter = new LoginThrottle(60,System::nanoTime);
         var sessionFilter = new OncePerRequestFilter() {
             @Override protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain next)
                     throws ServletException, IOException {
                 String session = digest(req);
+                if ("POST".equals(req.getMethod()) && !limiter.allow(operation(req))) {
+                    res.setHeader("Retry-After","60");
+                    refuse(auth,req,res,429,"THROTTLED");
+                    return;
+                }
                 if (session!=null && req.getRequestURI().startsWith("/api/")) {
                     LoginSession user = auth.identify(session);
                     if (user!=null) {
@@ -71,8 +97,8 @@ class WebSecurity {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.GET,"/","/index.html","/access.css","/access.js","/api/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST,"/api/login","/api/mfa").permitAll()
-                        .requestMatchers(HttpMethod.GET,"/api/me").authenticated()
-                        .requestMatchers(HttpMethod.POST,"/api/password","/api/logout").authenticated()
+                        .requestMatchers(HttpMethod.GET,"/api/me","/api/devices").authenticated()
+                        .requestMatchers(HttpMethod.POST,"/api/password","/api/logout","/api/refresh").authenticated()
                         .requestMatchers(HttpMethod.GET,"/api/audit").hasAnyRole("ADMIN","AUDITOR")
                         .requestMatchers(HttpMethod.GET,"/api/accounts/*/balance","/api/receipts/*")
                             .hasAnyRole("CUSTOMER","TELLER","MANAGER","ADMIN","AUDITOR")
@@ -84,7 +110,7 @@ class WebSecurity {
 
     private static void refuse(SecurityService auth,HttpServletRequest req,HttpServletResponse res,
                                int status,String reason) throws IOException {
-        auth.audit(digest(req),"HTTP",reason);
+        auth.audit(digest(req),operation(req),reason);
         res.setStatus(status);
         res.setContentType("application/json");
         res.getWriter().write("{\"error\":\"" + reason + "\"}");

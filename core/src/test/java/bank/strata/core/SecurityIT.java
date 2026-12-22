@@ -176,6 +176,33 @@ class SecurityIT {
     }
 
     @Test
+    void renewalRotatesBothCredentialsWithoutExtendingAbsoluteTimeout() throws Exception {
+        var ref=login("alice",password("alice"));
+        var signed=send(postJson("mfa",answer(ref),null).header("User-Agent","Example Firefox/123.4"),200);
+        var session=signed.getCookie(WebSecurity.COOKIE);
+        var renewal=signed.getCookie(WebSecurity.RENEWAL);
+        assertNotNull(renewal);
+        assertTrue(renewal.isHttpOnly() && renewal.getSecure());
+        String deadline="select expires_at from strata_owner.security_users where actor_id=1";
+        var expiry=fixture.queryForObject(deadline,java.time.OffsetDateTime.class);
+        var devices=body(send(get("/api/devices").cookie(session),200));
+        assertEquals("Firefox",devices.get(0).path("browser").asText());
+        assertTrue(devices.size()<=10);
+        String pending=payment(session,"12",UUID.randomUUID().toString());
+        send(postJson("refresh",Map.of(),session),403);
+        var refreshed=send(postJson("refresh",Map.of(),session).cookie(renewal),200);
+        var freshSession=refreshed.getCookie(WebSecurity.COOKIE);
+        var freshRenewal=refreshed.getCookie(WebSecurity.RENEWAL);
+        assertFalse(session.getValue().equals(freshSession.getValue()));
+        assertFalse(renewal.getValue().equals(freshRenewal.getValue()));
+        send(get("/api/me").cookie(session),401);
+        send(postJson("refresh",Map.of(),freshSession).cookie(renewal),403);
+        send(postJson("transfers/confirm",answer(pending),freshSession),401);
+        send(get("/api/me").cookie(freshSession),200);
+        assertEquals(expiry,fixture.queryForObject(deadline,java.time.OffsetDateTime.class));
+    }
+
+    @Test
     void passwordRotationRevokesSessionAndOpenCodes() throws Exception {
         Cookie session=signIn("bob");
         String first=password("bob"), next=SimulationInbox.token(), pending=login("bob",first);
@@ -192,9 +219,9 @@ class SecurityIT {
     @Test
     void csrfAndClientIdentityOverridesAreRejected() throws Exception {
         var s=signIn("alice");
-        int blocked=events("HTTP","CSRF");
+        int blocked=events("LOGOUT","CSRF");
         send(post("/api/logout").cookie(s),403);
-        assertEquals(blocked+1,events("HTTP","CSRF"));
+        assertEquals(blocked+1,events("LOGOUT","CSRF"));
         send(postJson("login",Map.of("username","alice","password",password("alice"),"role","ADMIN"),null),400);
         send(get("/api/audit").cookie(s).header("X-Role","ADMIN").param("actor","21"),403);
         send(get("/api/accounts/1002/balance").cookie(s),200);

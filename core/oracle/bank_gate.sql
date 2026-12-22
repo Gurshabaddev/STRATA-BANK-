@@ -4,7 +4,9 @@ create or replace package bank_gate authid definer as
     procedure begin_login(p_login varchar2,p_verified varchar2,p_ref varchar2,p_tag varchar2,p_status out varchar2);
     procedure begin_payment(p_token varchar2,p_source number,p_target number,p_amount number,
                             p_key varchar2,p_ref varchar2,p_tag varchar2,p_status out varchar2);
-    procedure confirm_code(p_mode varchar2,p_ref varchar2,p_tag varchar2,p_token varchar2,p_step number,p_status out varchar2);
+    procedure confirm_code(p_mode varchar2,p_ref varchar2,p_tag varchar2,p_token varchar2,p_step number,
+                           p_renewal varchar2,p_device varchar2,p_status out varchar2);
+    procedure renew(p_token varchar2,p_renewal varchar2,p_next varchar2,p_next_renewal varchar2,p_status out varchar2);
     procedure sign_out(p_token varchar2,p_status out varchar2);
     procedure change_password(p_token varchar2,p_verified varchar2,p_new varchar2,p_status out varchar2);
     procedure web_event(p_token varchar2,p_event varchar2,p_reason varchar2);
@@ -24,8 +26,9 @@ create or replace package body bank_gate as
     procedure web_event(p_token varchar2,p_event varchar2,p_reason varchar2) is
         id_for_log number;
     begin
-        if p_event is null or p_event not in ('HTTP','SESSION','PROFILE','LOGIN','TRANSFER_OTP','PASSWORD')
-           or p_reason is null or p_reason not in ('OK','DENIED','INVALID','CSRF','UNAUTHENTICATED','FAILED') then
+        if p_event is null or p_event not in ('HTTP','SESSION','PROFILE','LOGIN','TRANSFER_OTP','PASSWORD',
+            'AUDIT','DEVICES','LOGIN_MFA','TRANSFER_MFA','BALANCE','RECEIPT','LOGOUT','REFRESH')
+           or p_reason is null or p_reason not in ('OK','DENIED','INVALID','CSRF','UNAUTHENTICATED','FAILED','THROTTLED') then
             raise_application_error(-20001,'DENIED');
         end if;
         select max(actor_id) into id_for_log from security_users where session_hash=p_token;
@@ -70,7 +73,7 @@ create or replace package body bank_gate as
     begin
         id_now := current_actor(p_token);
         if id_now is null then
-            update security_users set session_hash=null where session_hash=p_token returning actor_id into id_now;
+            update security_users set session_hash=null,renewal_hash=null where session_hash=p_token returning actor_id into id_now;
             record_event(id_now,'SESSION','EXPIRED_OR_INVALID');
             p_status := null;
             return;
@@ -157,7 +160,8 @@ create or replace package body bank_gate as
     end;
 
     -- Return expected failures instead of raising: a wrong guess must commit its attempt counter.
-    procedure confirm_code(p_mode varchar2,p_ref varchar2,p_tag varchar2,p_token varchar2,p_step number,p_status out varchar2) is
+    procedure confirm_code(p_mode varchar2,p_ref varchar2,p_tag varchar2,p_token varchar2,p_step number,
+                           p_renewal varchar2,p_device varchar2,p_status out varchar2) is
         u security_users%rowtype;
         challenge security_challenges%rowtype;
         expected_id number;
@@ -201,7 +205,8 @@ create or replace package body bank_gate as
         delete from security_challenges where ref_hash=p_ref;
         if p_mode in ('LOGIN','TOTP') then
             delete from security_challenges where actor_id=expected_id;
-            update security_users set session_hash=p_token,failures=0,locked_until=null,
+            insert into device_history(actor_id,device_name) values(expected_id,p_device);
+            update security_users set session_hash=p_token,renewal_hash=p_renewal,failures=0,locked_until=null,
                    last_totp_step=case when p_mode='TOTP' then p_step else last_totp_step end,
                    idle_until=systimestamp+interval '15' minute,expires_at=systimestamp+interval '8' hour
              where actor_id=expected_id;
@@ -222,6 +227,21 @@ create or replace package body bank_gate as
                 bank_core.log_failure(expected_id,'TRANSFER',challenge.source_id,p_status);
             end;
         end if;
+    end;
+
+    -- Both old cookies are required and replaced. Renewal never extends the absolute deadline.
+    procedure renew(p_token varchar2,p_renewal varchar2,p_next varchar2,p_next_renewal varchar2,p_status out varchar2) is
+        id_now number;
+    begin
+        id_now := current_actor(p_token);
+        p_status := 'DENIED';
+        update security_users set session_hash=p_next,renewal_hash=p_next_renewal
+         where actor_id=id_now and renewal_hash=p_renewal and length(p_next)=64 and length(p_next_renewal)=64;
+        if sql%rowcount=1 then
+            delete from security_challenges where actor_id=id_now and purpose='TRANSFER';
+            p_status := 'OK';
+        end if;
+        record_event(id_now,'REFRESH',p_status);
     end;
 
     procedure sign_out(p_token varchar2,p_status out varchar2) is
@@ -269,14 +289,24 @@ create or replace package body bank_gate as
     begin
         id_now := current_actor(p_token);
         if id_now is null then raise_application_error(-20001,'DENIED'); end if;
-        bank_core.report(id_now,p_op,p_subject,p_rows);
+        if p_op='DEVICES' then
+            open p_rows for select device_name,signed_at from device_history where actor_id=id_now
+                order by entry_id desc fetch first 10 rows only;
+            record_event(id_now,'DEVICES','OK');
+        else
+            bank_core.report(id_now,p_op,p_subject,p_rows);
+        end if;
     end;
 
     procedure log_failure(p_token varchar2,p_op varchar2,p_subject number,p_outcome varchar2) is
         id_for_log number;
     begin
         select max(actor_id) into id_for_log from security_users where session_hash=p_token;
-        bank_core.log_failure(nvl(id_for_log,0),p_op,p_subject,p_outcome);
+        if p_op='DEVICES' then
+            record_event(id_for_log,'DEVICES','DENIED');
+        else
+            bank_core.log_failure(nvl(id_for_log,0),p_op,p_subject,p_outcome);
+        end if;
     end;
 end bank_gate;
 /

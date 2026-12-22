@@ -127,15 +127,37 @@ final class SecurityService {
         return totp ? "T-"+issued : issued;
     }
 
-    String verifyLogin(String ref, String code) {
-        String token = SimulationInbox.token();
+    record SessionKeys(String session, String renewal) {
+        static SessionKeys create() { return new SessionKeys(SimulationInbox.token(),SimulationInbox.token()); }
+        @Override public String toString() { return "[redacted]"; }
+    }
+
+    static String device(String agent) {
+        if (agent==null) return "Other";
+        if (agent.contains("Edg/")) return "Edge";
+        if (agent.contains("Chrome/")) return "Chrome";
+        if (agent.contains("Firefox/")) return "Firefox";
+        if (agent.contains("Safari/")) return "Safari";
+        return "Other";
+    }
+
+    SessionKeys verifyLogin(String ref, String code, String agent) {
+        SessionKeys keys = SessionKeys.create();
         boolean totp = ref!=null && ref.length()==45 && ref.startsWith("T-");
         String raw = totp ? ref.substring(2) : ref;
         long step = totp ? authenticatorStep(code) : -1;
         String proof = totp ? (step<0 ? null : proofFor("TOTP|" + raw)) : tag("LOGIN",raw,code);
-        requireOk(tx.execute(s -> call("strata_owner.bank_gate.confirm_code(?,?,?,?,?,?)",
-                totp ? "TOTP" : "LOGIN",digest(raw),proof,digest(token),step)));
-        return token;
+        requireOk(tx.execute(s -> call("strata_owner.bank_gate.confirm_code(?,?,?,?,?,?,?,?)",
+                totp ? "TOTP" : "LOGIN",digest(raw),proof,digest(keys.session()),step,
+                digest(keys.renewal()),device(agent))));
+        return keys;
+    }
+
+    SessionKeys renew(LoginSession user, String previous) {
+        SessionKeys keys = SessionKeys.create();
+        requireOk(tx.execute(s -> call("strata_owner.bank_gate.renew(?,?,?,?,?)",user.digest(),
+                digest(previous),digest(keys.session()),digest(keys.renewal()))));
+        return keys;
     }
 
     private long authenticatorStep(String code) {
@@ -165,8 +187,8 @@ final class SecurityService {
     }
 
     long confirmPayment(LoginSession user, String ref, String code) {
-        String result = tx.execute(s -> call("strata_owner.bank_gate.confirm_code(?,?,?,?,?,?)",
-                "TRANSFER",digest(ref),tag("TRANSFER",ref,code),user.digest(),-1));
+        String result = tx.execute(s -> call("strata_owner.bank_gate.confirm_code(?,?,?,?,?,?,?,?)",
+                "TRANSFER",digest(ref),tag("TRANSFER",ref,code),user.digest(),-1,null,null));
         if (result == null || !result.matches("[0-9]+")) throw new BankException(result==null ? "DENIED" : result);
         return Long.parseLong(result);
     }

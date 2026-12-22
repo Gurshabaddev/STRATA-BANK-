@@ -11,6 +11,19 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 class SecurityPolicyTest {
+    @Test
+    void throttleExpiresWithoutBlockingSignOut() {
+        var time = new java.util.concurrent.atomic.AtomicLong();
+        var throttle = new LoginThrottle(2,time::get);
+        assertTrue(throttle.allow("LOGIN"));
+        assertTrue(throttle.allow("LOGIN"));
+        assertFalse(throttle.allow("LOGIN"));
+        assertTrue(throttle.allow("LOGIN_MFA"));
+        assertTrue(throttle.allow("LOGOUT"));
+        time.addAndGet(java.time.Duration.ofSeconds(60).toNanos());
+        assertTrue(throttle.allow("LOGIN"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings={"short","           ","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹₹"})
     void passwordBounds(String password) {

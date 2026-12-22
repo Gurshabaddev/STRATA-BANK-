@@ -1,8 +1,9 @@
 whenever oserror exit failure rollback
 whenever sqlerror exit failure rollback
-set serveroutput on sqlblanklines on
+set sqlblanklines on
 alter session set container=XEPDB1;
 alter session set current_schema=strata_owner;
+set serveroutput on
 declare
     n number;
     mismatch number;
@@ -87,4 +88,28 @@ begin
 end;
 /
 prompt STRATA MODULE 1 VERIFIED
+declare
+    n number;
+    logins number;
+begin
+    select count(*) into n from dba_tab_privs
+        where grantee='STRATA_APP' and owner='STRATA_OWNER'
+        and (table_name<>'BANK_GATE' or privilege<>'EXECUTE');
+    if n<>0 then raise_application_error(-20030,'Runtime has additional grants'); end if;
+    select count(*) into n from security_users
+        where password_hash not like '$argon2id$%' or (session_hash is not null
+            and (length(session_hash)<>64 or renewal_hash is null or length(renewal_hash)<>64));
+    if n<>0 then raise_application_error(-20031,'Unexpected credential format'); end if;
+    select count(*) into logins from audit_logs where operation='LOGIN_MFA' and outcome='OK';
+    select count(*) into n from device_history;
+    if n=0 or n<>logins then raise_application_error(-20032,'Sign-in audit mismatch'); end if;
+    begin
+        delete from device_history where 1=0;
+        raise_application_error(-20033,'Sign-in history deletion permitted');
+    exception when others then if sqlcode<>-20005 then raise; end if;
+    end;
+    dbms_output.put_line('MFA logins matched immutable sign-in records: ' || logins);
+end;
+/
+prompt STRATA MODULE 2 VERIFIED
 exit success

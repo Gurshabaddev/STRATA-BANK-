@@ -11,6 +11,7 @@ function show(view) {
   el("reveal").setAttribute("aria-label","Show password");
   for (const panel of document.querySelectorAll("details")) panel.open = false;
   el("eventList").replaceChildren();
+  el("deviceList").replaceChildren();
   if (view !== "step") {
     el("reference").textContent = "";
     reference = null;
@@ -29,7 +30,8 @@ const errors = {
   INVALID_PASSWORD: "Choose a different password with at least 12 characters and at most 72 UTF-8 bytes.",
   CSRF: "Reload this page to refresh the security check.",
   UNAUTHENTICATED: "Your session has ended. Please sign in again.",
-  DENIED: "Access denied. Check your credentials and role."
+  DENIED: "Access denied. Check your credentials and role.",
+  THROTTLED: "Please wait a minute before trying again."
 };
 
 async function request(path, payload) {
@@ -113,6 +115,24 @@ bind("change", async values => {
 el("logout").onclick = async () => {
   try { await request("logout", {}); show("signIn"); }
   catch (error) { message(error.message); }
+};
+el("renew").onclick = async () => {
+  try {
+    await request("refresh", {});
+    message("Session renewed.");
+  } catch (error) { message(error.message); }
+};
+el("devices").ontoggle = async () => {
+  if (!el("devices").open) return;
+  try {
+    const devices = await request("devices");
+    if (el("profile").hidden || !el("devices").open) return;
+    el("deviceList").replaceChildren(...devices.map(device => {
+      const row = document.createElement("div");
+      row.textContent = device.browser + " · " + new Date(device.signedAt).toLocaleString();
+      return row;
+    }));
+  } catch (error) { message(error.message); }
 };
 el("events").ontoggle = async () => {
   if (!el("events").open) return;

@@ -78,6 +78,12 @@
           <h2>Signed in</h2>
           <p id="identity"></p>
           <div class="notice">Password and one-time code verified. Your session ends after 15 minutes of inactivity.</div>
+          <details id="devices">
+            <summary>Recent sign-ins</summary>
+            <div id="deviceList"></div>
+            <small>Renewing your session cancels pending transfer codes.</small>
+            <button type="button" id="renew" class="subtle">Renew session</button>
+          </details>
           <details>
             <summary>Change password</summary>
             <form id="change">

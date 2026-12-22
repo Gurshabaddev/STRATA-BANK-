@@ -32,6 +32,11 @@ try {
     const session = (await context.cookies()).find(c => c.name==='__Host-Strata');
     assert(session && session.secure && session.httpOnly && session.sameSite==='Strict');
     assert(!(await page.evaluate(() => document.cookie.includes('__Host-Strata'))));
+    await page.getByText('Recent sign-ins').click();
+    await page.locator('#deviceList div').first().waitFor();
+    await page.getByRole('button',{name:'Renew session'}).click();
+    await page.getByText('Session renewed.').waitFor();
+    assert(session.value !== (await context.cookies()).find(c=>c.name==='__Host-Strata').value);
     await page.reload();
     await page.getByRole('heading', {name: 'Signed in'}).waitFor();
     if (username === 'auditor') {

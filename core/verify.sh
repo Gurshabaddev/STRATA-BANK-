@@ -53,6 +53,7 @@ printf 'define test_password = %s\n@/strata/test-access.sql\n' "$STRATA_REGRESSI
 "${maven[@]}" verify
 compose exec -T xe sqlplus -s -L / as sysdba @/strata/verify.sql | tee target/oracle-checks.log
 grep -q 'STRATA MODULE 1 VERIFIED' target/oracle-checks.log
+grep -q 'STRATA MODULE 2 VERIFIED' target/oracle-checks.log
 if [[ "${STRATA_BROWSER_TESTS:-0}" == 1 ]]; then
     unset STRATA_REGRESSION_PASSWORD
     java -jar "$jar" > "$private_dir/server.log" 2>&1 &

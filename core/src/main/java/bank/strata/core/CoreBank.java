@@ -97,6 +97,12 @@ public final class CoreBank {
                 r.getLong(3), r.getString(4), nullableId(r, 5), r.getObject(6, OffsetDateTime.class)));
     }
 
+    public record Device(String browser, OffsetDateTime signedAt) {}
+
+    public List<Device> devices(long actor) {
+        return read(actor,"DEVICES",0,(r,i) -> new Device(r.getString(1),r.getObject(2,OffsetDateTime.class)));
+    }
+
     private static Long nullableId(ResultSet row, int column) throws SQLException {
         long id = row.getLong(column);
         return row.wasNull() ? null : id;
