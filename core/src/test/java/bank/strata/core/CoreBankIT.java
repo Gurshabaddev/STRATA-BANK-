@@ -68,6 +68,10 @@ class CoreBankIT {
         same("9500", after.debits().subtract(initial.debits()));
         same("9500", after.credits().subtract(initial.credits()));
         assertTrue(bank.reconcile(AUDITOR).isEmpty());
+        System.out.println("STRATA BANK SIMULATION | INR 10000 deposited, 2500 transferred, 500 withdrawn"
+                + " | A = " + bank.balance(ALICE, a) + " | B = " + bank.balance(BOB, b)
+                + " | vault change = " + after.debits().subtract(initial.debits())
+                + " | trial difference = " + after.difference());
     }
 
     @Test
@@ -80,6 +84,32 @@ class CoreBankIT {
         same("0", bank.balance(ALICE, a));
         same("0.10", bank.balance(BOB, b));
         assertEquals(3, bank.history(ALICE, a).size());
+    }
+
+    @Test
+    void vaultCannotBeUsedAsAnOrdinaryTransferDestination() {
+        long a = open(101);
+        long id = bank.deposit(TELLER, a, amount("30"), key());
+        long vault = bank.receipt(ALICE, id).debit();
+        rejected("DENIED", () -> bank.transfer(ALICE, a, vault, amount("10"), key()));
+        rejected("DENIED", () -> bank.withdraw(TELLER, vault, amount("10"), key()));
+        rejected("DENIED", () -> bank.setFrozen(MANAGER, vault, true, key()));
+        rejected("DENIED", () -> bank.balance(ALICE, vault));
+        same("30", bank.balance(ALICE, a));
+    }
+
+    @Test
+    void rollbackDoesNotConsumeAKeyAndFailureIsAudited() {
+        long a = open(101);
+        String request = key();
+        rejected("INSUFFICIENT", () -> bank.withdraw(TELLER, a, amount("50"), request));
+        bank.deposit(TELLER, a, amount("50"), key());
+        long out = bank.withdraw(TELLER, a, amount("50"), request);
+        assertEquals(out, bank.withdraw(TELLER, a, amount("50"), request));
+        assertEquals(List.of("INSUFFICIENT", "OK", "REPLAY"), bank.audit(AUDITOR).stream()
+                .filter(e -> e.operation().equals("WITHDRAW") && e.subject() == a)
+                .map(Ledger.Event::outcome).toList());
+        same("0", bank.balance(ALICE, a));
     }
 
     @Test
@@ -215,9 +245,10 @@ class CoreBankIT {
                 "delete from strata_owner.audit_logs where 1=0",
                 "update strata_owner.accounts set balance=0 where 1=0",
                 "select * from strata_owner.accounts where 1=0",
-                "insert into strata_owner.journals(journal_id) values (0)")) {
+                "insert into strata_owner.journals(actor_id,request_key,operation,debit_id,credit_id,amount)"
+                        + " select 1,'bypass','TRANSFER',1,2,1 from dual where 1=0")) {
             var ex = assertThrows(DataAccessException.class, () -> jdbc.execute(sql));
-            var cause = (java.sql.SQLException) ex.getMostSpecificCause();
+            var cause = assertInstanceOf(java.sql.SQLException.class, ex.getCause());
             assertTrue(cause.getErrorCode() == 942 || cause.getErrorCode() == 1031, cause::getMessage);
         }
     }
@@ -243,15 +274,26 @@ class CoreBankIT {
     // Every task uses its own thread and a real pooled Oracle connection.
     private List<String> race(LongSupplier... tasks) throws Exception {
         var start = new CyclicBarrier(tasks.length);
+        var sessions = ConcurrentHashMap.<String>newKeySet();
         var pool = Executors.newFixedThreadPool(tasks.length);
         try {
             var calls = java.util.Arrays.stream(tasks).map(task -> pool.submit(() -> {
-                start.await(15, TimeUnit.SECONDS);
-                try { return Long.toString(task.getAsLong()); }
+                try {
+                    return new TransactionTemplate(transactions).execute(status -> {
+                        sessions.add(jdbc.queryForObject("select sys_context('USERENV','SID') from dual", String.class));
+                        try {
+                            start.await(15, TimeUnit.SECONDS);
+                        } catch (Exception failure) {
+                            throw new AssertionError("Connections failed to reach the barrier", failure);
+                        }
+                        return Long.toString(task.getAsLong());
+                    });
+                }
                 catch (BankException ex) { return ex.getMessage(); }
             })).toList();
             var results = new java.util.ArrayList<String>();
             for (var call : calls) results.add(call.get(30, TimeUnit.SECONDS));
+            assertEquals(tasks.length, sessions.size(), "Each competitor needs a distinct Oracle session");
             assertTrue(bank.trialBalance(AUDITOR).balanced());
             assertTrue(bank.reconcile(AUDITOR).isEmpty());
             return results;
@@ -282,6 +324,38 @@ class CoreBankIT {
         assertEquals(Long.parseLong(results.get(0)), bank.history(BOB, b).get(0).journal());
         assertEquals(1, bank.history(BOB,b).size());
         same("20", bank.balance(ALICE,a));
+    }
+
+    @Test
+    void simultaneousWithdrawalsCannotOverdraw() throws Exception {
+        long a = funded("100");
+        var results = race(() -> bank.withdraw(TELLER, a, amount("80"), key()),
+                () -> bank.withdraw(TELLER, a, amount("80"), key()));
+        assertEquals(1, results.stream().filter("INSUFFICIENT"::equals).count());
+        same("20", bank.balance(ALICE, a));
+        assertEquals(2, bank.history(ALICE, a).size());
+    }
+
+    @Test
+    void concurrentPaymentsCannotEvadeTheDailyCap() throws Exception {
+        long a = funded("400000"), b = open(102);
+        bank.transfer(ALICE, a, b, amount("100000"), key());
+        var results = race(() -> bank.transfer(ALICE, a, b, amount("80000"), key()),
+                () -> bank.transfer(ALICE, a, b, amount("70000"), key()));
+        assertEquals(1, results.stream().filter("LIMIT_EXCEEDED"::equals).count());
+        assertEquals(2, bank.history(BOB, b).size());
+    }
+
+    @Test
+    void twoManagersCannotReverseOneJournalTwice() throws Exception {
+        long a = funded("100"), b = open(102);
+        long tx = bank.transfer(ALICE, a, b, amount("30"), key());
+        bank.requestReversal(TELLER, tx, key());
+        var results = race(() -> bank.approveReversal(MANAGER, tx, key()),
+                () -> bank.approveReversal(SECOND_MANAGER, tx, key()));
+        assertEquals(1, results.stream().filter("ALREADY_REVERSED"::equals).count());
+        same("100", bank.balance(ALICE, a));
+        same("0", bank.balance(BOB, b));
     }
 
     @Test

@@ -1,5 +1,11 @@
 # STRATA BANK · delivery status
 
+## Module 1 · Java 17 and Oracle XE
+
+The [new core engine](core/README.md) has a [dedicated Oracle XE test workflow](.github/workflows/core.yml). Use that workflow's results for the Java implementation. The older deployment, backup and portal results below apply to the original C++ and PostgreSQL system only.
+
+## Original simulation
+
 **Version 3 · 21 December 2026 · Operational local banking simulation**
 
 [GitHub Actions verified the Linux Docker deployment](https://github.com/gsingh21-be24/STRATA-BANK-/actions/runs/50795228589) on commit `95bc705`. The test stack was removed after verification. The Windows workspace runs four Vite applications, six customer and staff experiences, a C++20 Drogon API, a separate C++ worker, PostgreSQL and Redis. All financial activity and identity data are fictional. Use the [demo guide](README.md) for login, the [runbook](docs/deployment.md) for a new installation and the [test guide](docs/testing.md) to reproduce the checks.

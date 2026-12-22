@@ -4,7 +4,11 @@
 
 A fictional Indian bank for local development and training. All users, money, cards, loans and payment rails are simulated. Do not enter real information. Do not expose the demonstration to the internet.
 
-## Open the demo
+## Module 1 · Java 17, Spring Boot and Oracle XE
+
+Start with the [core engine and tests](core/README.md). The Java simulation is an isolated internal service. It uses fictional identities and has no web endpoints. The existing C++ and PostgreSQL applications below run independently.
+
+## Open the original demo
 
 In this prepared Windows workspace, double-click Start-Strata.cmd or open PowerShell in the project folder and run the following command if the services are stopped.
 

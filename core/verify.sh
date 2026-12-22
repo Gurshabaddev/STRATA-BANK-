@@ -13,4 +13,5 @@ printf 'define app_password = %s\n@/strata/install.sql\n' "$STRATA_DB_PASSWORD" 
 address=$(compose port xe 1521)
 export STRATA_JDBC_URL="jdbc:oracle:thin:@//$address/XEPDB1"
 mvn -B -ntp clean verify
-compose exec -T xe sqlplus -s -L / as sysdba @/strata/verify.sql
+compose exec -T xe sqlplus -s -L / as sysdba @/strata/verify.sql | tee target/oracle-checks.log
+grep -q 'STRATA MODULE 1 VERIFIED' target/oracle-checks.log
